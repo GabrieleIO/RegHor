@@ -1,6 +1,8 @@
 import unittest
+from datetime import date, timedelta
+from unittest.mock import patch
 
-from app import RegHorApp
+from app import RegHorApp, format_duration
 
 
 class FakeTaskTree:
@@ -84,3 +86,130 @@ class TaskTreeRefreshTests(unittest.TestCase):
             app.task_tree.rows["task-1"]["values"][3],
             "Tasca seleccionada",
         )
+
+
+class DateRangeTests(unittest.TestCase):
+    class Variable:
+        def __init__(self, value=""):
+            self.value = value
+
+        def get(self):
+            return self.value
+
+        def set(self, value):
+            self.value = value
+
+    class PeriodBox:
+        def __init__(self, index):
+            self.index = index
+
+        def current(self, index=None):
+            if index is not None:
+                self.index = index
+            return self.index
+
+    def test_selecting_a_preset_updates_the_visible_date_range(self):
+        app = RegHorApp.__new__(RegHorApp)
+        app.period_key = "today"
+        app.period_box = self.PeriodBox(1)
+        app.date_time_format = "iso"
+        app.custom_start_var = self.Variable()
+        app.custom_end_var = self.Variable()
+        app.refresh_analytics = lambda: None
+
+        app.on_period_change()
+
+        self.assertEqual(app.period_key, "week")
+        self.assertEqual(
+            app.custom_start_var.get(),
+            (date.today() - timedelta(days=6)).isoformat(),
+        )
+        self.assertEqual(app.custom_end_var.get(), date.today().isoformat())
+
+    def test_custom_range_reverses_dates_and_selects_custom_period(self):
+        app = RegHorApp.__new__(RegHorApp)
+        app.period_key = "today"
+        app.period_box = self.PeriodBox(0)
+        app.date_time_format = "iso"
+        app.custom_start_var = self.Variable("2026-12-07")
+        app.custom_end_var = self.Variable("2026-12-01")
+        app.refresh_analytics = lambda: None
+
+        app.on_custom_date_change()
+
+        self.assertEqual(app.period_key, "custom")
+        self.assertEqual(app.period_box.index, 7)
+        self.assertEqual(app.custom_start_var.get(), "2026-12-01")
+        self.assertEqual(app.custom_end_var.get(), "2026-12-07")
+
+
+class DashboardActionTests(unittest.TestCase):
+    def test_durations_use_hours_and_minutes_even_when_empty(self):
+        self.assertEqual(format_duration(0), "0 h 00 mn")
+        self.assertEqual(format_duration(125), "2 h 05 mn")
+
+    def test_empty_daily_chart_uses_zero_minutes_not_a_fixed_hour_value(self):
+        class FakeCanvas:
+            master = object()
+
+            def delete(self, _tag):
+                pass
+
+        class FakeLegend:
+            def pack(self, **_kwargs):
+                pass
+
+            def destroy(self):
+                pass
+
+        app = RegHorApp.__new__(RegHorApp)
+        app.personal_chart = FakeCanvas()
+        app.personal_legend = FakeLegend()
+        app._today_distribution = lambda: []
+        recorded = []
+        app._draw_donut = lambda _canvas, values, minutes: recorded.append(
+            (values, minutes)
+        )
+
+        with patch("app.tk.Frame", return_value=FakeLegend()):
+            app._render_personal_chart()
+
+        self.assertEqual(recorded, [([], 0)])
+
+    def test_task_toggle_finishes_an_active_task(self):
+        app = RegHorApp.__new__(RegHorApp)
+        app.active_task = lambda: {"id": "active"}
+        finished = []
+        app.finish_active_task = lambda: finished.append(True)
+        app.start_task_entry = lambda: self.fail("should not start another task")
+
+        app.toggle_task()
+
+        self.assertEqual(finished, [True])
+
+    def test_journey_toggle_starts_or_finishes_based_on_current_state(self):
+        app = RegHorApp.__new__(RegHorApp)
+        current_day = {"value": None}
+        actions = []
+        app.today_journey = lambda: current_day["value"]
+        app.start_journey = lambda: actions.append("start")
+        app.finish_journey = lambda: actions.append("finish")
+
+        app.toggle_journey()
+        current_day["value"] = {"estat": "en_curs"}
+        app.toggle_journey()
+
+        self.assertEqual(actions, ["start", "finish"])
+
+    def test_pomodoro_toggle_starts_or_resets(self):
+        app = RegHorApp.__new__(RegHorApp)
+        app.pomodoro = type("Timer", (), {"phase": "idle"})()
+        actions = []
+        app.start_pomodoro = lambda: actions.append("start")
+        app.reset_pomodoro = lambda: actions.append("reset")
+
+        app.toggle_pomodoro_timer()
+        app.pomodoro.phase = "work"
+        app.toggle_pomodoro_timer()
+
+        self.assertEqual(actions, ["start", "reset"])
