@@ -7,6 +7,7 @@ import tkinter as tk
 import uuid
 from datetime import date, datetime, timedelta
 from pathlib import Path
+from tkinter import colorchooser
 from tkinter import filedialog, messagebox, ttk
 
 from reghor import (
@@ -14,11 +15,14 @@ from reghor import (
     atomic_save,
     current_time,
     default_data_path,
+    delete_task_type,
     export_csv,
     export_pdf,
     load_data,
     merge_data,
     minutes_between,
+    recent_task_groups,
+    save_task_type,
     seed_data,
 )
 
@@ -47,6 +51,14 @@ LANG = {
         "status_pause": "En pausa", "status_done": "Jornada finalitzada",
         "status_none": "Jornada no iniciada", "select_task": "Selecciona una tasca.",
         "confirm_delete": "Vols eliminar aquesta tasca?", "report_title": "Informe de registre horari",
+        "categories": "Categories de tasques", "new_category": "Nova categoria",
+        "edit_category": "Editar categoria", "delete_category": "Eliminar categoria",
+        "name_ca": "Nom en català", "name_es": "Nom en castellà", "color": "Color",
+        "category_used": "No es pot eliminar una categoria que ja té tasques registrades.",
+        "last_category": "Cal mantenir com a mínim una categoria.",
+        "confirm_delete_category": "Vols eliminar aquesta categoria?",
+        "category_archived": "La categoria té registres associats i s'ha arxivat per conservar l'historial.",
+        "category_deleted": "Categoria eliminada.",
         "file_saved": "Fitxer desat correctament.", "invalid_json": "El fitxer JSON no és vàlid.",
         "start_first": "Inicia la jornada abans de registrar tasques.",
         "task_active": "Finalitza la tasca actual abans de reprendre'n una altra.",
@@ -76,6 +88,14 @@ LANG = {
         "status_pause": "En pausa", "status_done": "Jornada finalizada",
         "status_none": "Jornada no iniciada", "select_task": "Selecciona una tarea.",
         "confirm_delete": "¿Quieres eliminar esta tarea?", "report_title": "Informe de registro horario",
+        "categories": "Categorías de tareas", "new_category": "Nueva categoría",
+        "edit_category": "Editar categoría", "delete_category": "Eliminar categoría",
+        "name_ca": "Nombre en catalán", "name_es": "Nombre en castellano", "color": "Color",
+        "category_used": "No se puede eliminar una categoría que ya tiene tareas registradas.",
+        "last_category": "Debe mantenerse al menos una categoría.",
+        "confirm_delete_category": "¿Quieres eliminar esta categoría?",
+        "category_archived": "La categoría tiene registros asociados y se ha archivado para conservar el historial.",
+        "category_deleted": "Categoría eliminada.",
         "file_saved": "Archivo guardado correctamente.", "invalid_json": "El archivo JSON no es válido.",
         "start_first": "Inicia la jornada antes de registrar tareas.",
         "task_active": "Finaliza la tarea actual antes de reanudar otra.",
@@ -159,15 +179,10 @@ class RegHorApp:
         self.sidebar.pack_propagate(False)
         brand = tk.Frame(self.sidebar, bg="#111827")
         brand.pack(fill="x", padx=18, pady=(23, 28))
-        mark = tk.Label(
-            brand, text="RH", bg="#6857df", fg="white",
-            font=("TkDefaultFont", 11, "bold"), width=4, height=2,
-        )
-        mark.pack(side="left")
         tk.Label(
-            brand, text="RegHor\nTIME & TASKS", bg="#111827", fg="white",
-            font=("TkDefaultFont", 13, "bold"), justify="left",
-        ).pack(side="left", padx=10)
+            brand, text="RegHor V1.10", bg="#111827", fg="white",
+            font=("TkDefaultFont", 15, "bold"), justify="left",
+        ).pack(side="left")
         self.nav_buttons = {}
         self.nav_host = tk.Frame(self.sidebar, bg="#111827")
         self.nav_host.pack(fill="x", padx=9)
@@ -178,12 +193,6 @@ class RegHorApp:
             )
             button.pack(fill="x", pady=3)
             self.nav_buttons[key] = button
-        self.sidebar_footer = tk.Label(
-            self.sidebar, text="v1.0 · Python", bg="#111827", fg="#8f99a9",
-            font=("TkDefaultFont", 9),
-        )
-        self.sidebar_footer.pack(side="bottom", pady=15)
-
         self.work_area = tk.Frame(self.shell)
         self.work_area.pack(side="left", fill="both", expand=True)
         self.topbar = tk.Frame(self.work_area, height=66)
@@ -413,6 +422,43 @@ class RegHorApp:
         self.settings_theme.grid(row=1, column=1, sticky="w", padx=15, pady=5)
         self.settings_theme.bind("<<ComboboxSelected>>", self.on_settings_theme)
 
+        categories = self._card(page)
+        categories.pack(fill="both", expand=True, padx=25, pady=(0, 20))
+        self._section_heading(categories, "categories")
+        category_content = tk.Frame(categories)
+        category_content.pack(fill="both", expand=True, padx=12, pady=(0, 12))
+        category_content.grid_columnconfigure(0, weight=1)
+        category_content.grid_rowconfigure(0, weight=1)
+        self.category_tree = ttk.Treeview(
+            category_content,
+            columns=("name_ca", "name_es", "color", "active"),
+            show="headings",
+            height=5,
+            selectmode="browse",
+        )
+        self.category_tree.grid(row=0, column=0, sticky="nsew")
+        category_scroll = ttk.Scrollbar(
+            category_content, orient="vertical", command=self.category_tree.yview
+        )
+        category_scroll.grid(row=0, column=1, sticky="ns")
+        self.category_tree.configure(yscrollcommand=category_scroll.set)
+        self.category_tree.bind("<Double-1>", lambda _event: self.edit_category())
+        self.category_controls = tk.Frame(category_content)
+        self.category_controls.grid(row=0, column=2, sticky="ns", padx=(10, 0))
+        self.new_category_button = ttk.Button(
+            self.category_controls, text="", command=self.create_category
+        )
+        self.new_category_button.pack(fill="x", pady=(0, 5))
+        self.edit_category_button = ttk.Button(
+            self.category_controls, text="", command=self.edit_category
+        )
+        self.edit_category_button.pack(fill="x", pady=5)
+        self.delete_category_button = ttk.Button(
+            self.category_controls, text="", style="Danger.TButton",
+            command=self.delete_category,
+        )
+        self.delete_category_button.pack(fill="x", pady=5)
+
     def _page_heading(self, page: tk.Frame, key: str) -> None:
         heading = tk.Frame(page)
         heading.pack(fill="x", padx=25, pady=(19, 13))
@@ -623,6 +669,9 @@ class RegHorApp:
         self.change_path_button.configure(text=self.tr("change_file"))
         self.open_folder_button.configure(text=self.tr("open_folder"))
         self.import_button.configure(text=self.tr("import"))
+        self.new_category_button.configure(text=f"+  {self.tr('new_category')}")
+        self.edit_category_button.configure(text=self.tr("edit_category"))
+        self.delete_category_button.configure(text=self.tr("delete_category"))
         self.environment_label.configure(
             text=f"{self.tr('environment')}: {self.environment_name()}"
         )
@@ -637,6 +686,7 @@ class RegHorApp:
             label.configure(text=self.tr(key))
         self._refresh_analytics_user_choices()
         self.refresh_today()
+        self.refresh_categories()
         self.refresh_analytics()
         self.refresh_canvases()
         self.set_heading(self.view)
@@ -741,6 +791,7 @@ class RegHorApp:
         )
         if dynamic_only:
             self._render_task_tree()
+            self._render_recent_tasks()
             self._render_personal_chart()
             return
         self._render_type_picker()
@@ -816,25 +867,18 @@ class RegHorApp:
             self.recent_frame, text=f"{self.tr('quick')}:", bg=self.palette["surface"],
             fg=self.palette["muted"], font=("TkDefaultFont", 9),
         ).pack(side="left", padx=(2, 7))
-        recent = []
-        seen = set()
-        for task in reversed(self.today_tasks()):
-            key = (task["tipusTascaId"], task.get("descripcio", ""))
-            if key not in seen:
-                recent.append(task)
-                seen.add(key)
-            if len(recent) == 3:
-                break
-        for task in recent:
+        recent = recent_task_groups(self.data, self.current_user_id)
+        for item in recent:
+            type_name = self._type_name(item["tipusTascaId"])
             tk.Button(
                 self.recent_frame,
-                text=task.get("descripcio", ""),
+                text=f"{type_name} · {item['descripcio']} · Σ {format_duration(item['duradaAcumulada'])}",
                 relief="flat",
                 padx=9,
                 pady=4,
                 bg=self.palette["soft"],
                 fg=self.palette["text"],
-                command=lambda item=task: self.resume_task(item),
+                command=lambda group=item: self.resume_recent_task(group),
             ).pack(side="left", padx=3)
 
     def _render_personal_chart(self) -> None:
@@ -1002,8 +1046,6 @@ class RegHorApp:
         if active:
             active["horaFi"] = current_time()
             active["duradaMinuts"] = self.duration(active["horaInici"], active["horaFi"])
-            self.persist()
-            return
         day = self.today_journey()
         if not day or day["estat"] != "en_curs":
             messagebox.showinfo("RegHor", self.tr("start_first"), parent=self.root)
@@ -1060,6 +1102,17 @@ class RegHorApp:
             self.resume_task(task)
 
     def resume_task(self, task: dict) -> None:
+        self.resume_recent_task(task)
+
+    def resume_recent_task(self, task: dict) -> None:
+        day = self.today_journey()
+        if not day or day["estat"] != "en_curs":
+            messagebox.showinfo("RegHor", self.tr("start_first"), parent=self.root)
+            return
+        active = self.active_task()
+        if active:
+            active["horaFi"] = current_time()
+            active["duradaMinuts"] = self.duration(active["horaInici"], active["horaFi"])
         self.selected_type_id = task["tipusTascaId"]
         self.description_var.set(task.get("descripcio", ""))
         self._render_type_picker()
@@ -1142,6 +1195,165 @@ class RegHorApp:
         ttk.Button(buttons, text=self.tr("save"), style="Accent.TButton", command=save_task).pack(side="right", padx=4)
         dialog.wait_visibility()
         dialog.focus_set()
+
+    def refresh_categories(self) -> None:
+        if not hasattr(self, "category_tree"):
+            return
+        self.category_tree.delete(*self.category_tree.get_children())
+        columns = (
+            ("name_ca", self.tr("name_ca"), 190),
+            ("name_es", self.tr("name_es"), 190),
+            ("color", self.tr("color"), 90),
+            ("active", "Activa" if self.language == "ca" else "Activa", 70),
+        )
+        for column, heading, width in columns:
+            self.category_tree.heading(column, text=heading)
+            self.category_tree.column(column, width=width, minwidth=65, stretch=column != "color")
+        for category in self.data["tipusTasques"]:
+            self.category_tree.insert(
+                "", "end", iid=category["id"],
+                values=(
+                    category.get("nomCa", ""),
+                    category.get("nomEs", ""),
+                    category.get("color", ""),
+                    "Sí" if category.get("actiu", True) else "No",
+                ),
+            )
+
+    def selected_category(self) -> dict | None:
+        selection = self.category_tree.selection()
+        if not selection:
+            messagebox.showinfo("RegHor", self.tr("select_task"), parent=self.root)
+            return None
+        category_id = selection[0]
+        return next(
+            (item for item in self.data["tipusTasques"] if item["id"] == category_id),
+            None,
+        )
+
+    def create_category(self) -> None:
+        self.open_category_editor()
+
+    def edit_category(self) -> None:
+        category = self.selected_category()
+        if category:
+            self.open_category_editor(category)
+
+    def open_category_editor(self, category: dict | None = None) -> None:
+        dialog = tk.Toplevel(self.root)
+        dialog.title(self.tr("edit_category") if category else self.tr("new_category"))
+        dialog.transient(self.root)
+        dialog.grab_set()
+        dialog.resizable(False, False)
+        frame = ttk.Frame(dialog, padding=18)
+        frame.pack(fill="both", expand=True)
+        ca_var = tk.StringVar(value=category.get("nomCa", "") if category else "")
+        es_var = tk.StringVar(value=category.get("nomEs", "") if category else "")
+        color_var = tk.StringVar(value=category.get("color", "#6857df") if category else "#6857df")
+        active_var = tk.BooleanVar(value=category.get("actiu", True) if category else True)
+
+        for row, (key, variable) in enumerate(
+            (("name_ca", ca_var), ("name_es", es_var))
+        ):
+            ttk.Label(frame, text=self.tr(key)).grid(
+                row=row, column=0, sticky="w", padx=(0, 12), pady=6
+            )
+            ttk.Entry(frame, textvariable=variable, width=38).grid(
+                row=row, column=1, sticky="ew", pady=6
+            )
+
+        ttk.Label(frame, text=self.tr("color")).grid(
+            row=2, column=0, sticky="w", padx=(0, 12), pady=6
+        )
+        color_button = tk.Button(
+            frame,
+            textvariable=color_var,
+            bg=color_var.get(),
+            fg="white",
+            width=28,
+            command=lambda: self.choose_category_color(dialog, color_var, color_button),
+        )
+        color_button.grid(row=2, column=1, sticky="ew", pady=6)
+        ttk.Checkbutton(
+            frame,
+            text="Activa" if self.language == "ca" else "Activa",
+            variable=active_var,
+        ).grid(row=3, column=1, sticky="w", pady=6)
+        buttons = ttk.Frame(frame)
+        buttons.grid(row=4, column=0, columnspan=2, sticky="e", pady=(12, 0))
+
+        def save_category() -> None:
+            name_ca = ca_var.get().strip()
+            name_es = es_var.get().strip()
+            color = color_var.get().strip()
+            if not name_ca or not name_es:
+                messagebox.showerror("RegHor", "Cal indicar el nom en català i castellà.", parent=dialog)
+                return
+            if len(color) != 7 or not color.startswith("#"):
+                messagebox.showerror("RegHor", "El color ha de ser un codi hexadecimal.", parent=dialog)
+                return
+            try:
+                int(color[1:], 16)
+            except ValueError:
+                messagebox.showerror("RegHor", "El color ha de ser un codi hexadecimal.", parent=dialog)
+                return
+            try:
+                save_task_type(
+                    self.data,
+                    category,
+                    {
+                        "nomCa": name_ca,
+                        "nomEs": name_es,
+                        "color": color,
+                        "actiu": active_var.get(),
+                    },
+                )
+            except ValueError as error:
+                messagebox.showerror("RegHor", str(error), parent=dialog)
+                return
+            dialog.destroy()
+            self.persist()
+
+        ttk.Button(buttons, text=self.tr("cancel"), command=dialog.destroy).pack(
+            side="right", padx=4
+        )
+        ttk.Button(
+            buttons, text=self.tr("save"), style="Accent.TButton", command=save_category
+        ).pack(side="right", padx=4)
+        dialog.wait_visibility()
+        dialog.focus_set()
+
+    def choose_category_color(self, dialog, color_var, button) -> None:
+        selected = colorchooser.askcolor(
+            color=color_var.get(), parent=dialog, title=self.tr("color")
+        )[1]
+        if selected:
+            color_var.set(selected)
+            button.configure(bg=selected)
+
+    def delete_category(self) -> None:
+        category = self.selected_category()
+        if not category:
+            return
+        if messagebox.askyesno(
+            "RegHor", self.tr("confirm_delete_category"), parent=self.root
+        ):
+            try:
+                result = delete_task_type(self.data, category["id"])
+            except ValueError as error:
+                messagebox.showerror("RegHor", str(error), parent=self.root)
+                return
+            active_types = [
+                item for item in self.data["tipusTasques"] if item.get("actiu", True)
+            ]
+            if self.selected_type_id == category["id"] and active_types:
+                self.selected_type_id = active_types[0]["id"]
+            self.persist()
+            messagebox.showinfo(
+                "RegHor",
+                self.tr("category_archived" if result == "archived" else "category_deleted"),
+                parent=self.root,
+            )
 
     def _refresh_analytics_user_choices(self) -> None:
         if not hasattr(self, "analytics_user_box"):

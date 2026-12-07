@@ -3,6 +3,7 @@ import json
 import os
 import platform
 import tempfile
+import uuid
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
@@ -30,6 +31,113 @@ def minutes_between(start: str, end: str | None) -> int:
     if end_minutes < start_minutes:
         end_minutes += 24 * 60
     return end_minutes - start_minutes
+
+
+def task_minutes(task: dict) -> int:
+    if task.get("horaFi"):
+        return int(task.get("duradaMinuts", 0))
+    return minutes_between(task.get("horaInici", ""), current_time())
+
+
+def cumulative_task_minutes(
+    data: dict,
+    user_id: str,
+    task_type_id: str,
+    description: str,
+) -> int:
+    return sum(
+        task_minutes(task)
+        for task in data.get("tasques", [])
+        if task.get("usuariId") == user_id
+        and task.get("tipusTascaId") == task_type_id
+        and task.get("descripcio", "") == description
+    )
+
+
+def recent_task_groups(data: dict, user_id: str, limit: int = 3) -> list[dict]:
+    journeys = {item["id"]: item for item in data.get("jornades", [])}
+    active_type_ids = {
+        item["id"]
+        for item in data.get("tipusTasques", [])
+        if item.get("actiu", True)
+    }
+    groups = {}
+    for task in data.get("tasques", []):
+        if (
+            task.get("usuariId") != user_id
+            or task.get("tipusTascaId") not in active_type_ids
+        ):
+            continue
+        key = (task.get("tipusTascaId"), task.get("descripcio", ""))
+        journey = journeys.get(task.get("jornadaId"), {})
+        sort_key = (journey.get("data", ""), task.get("horaInici", ""))
+        group = groups.setdefault(
+            key,
+            {
+                "tipusTascaId": key[0],
+                "descripcio": key[1],
+                "ultimaUtilitzacio": sort_key,
+            },
+        )
+        group["ultimaUtilitzacio"] = max(group["ultimaUtilitzacio"], sort_key)
+    latest = sorted(
+        groups.values(), key=lambda item: item["ultimaUtilitzacio"], reverse=True
+    )[:limit]
+    for group in latest:
+        group["duradaAcumulada"] = cumulative_task_minutes(
+            data, user_id, group["tipusTascaId"], group["descripcio"]
+        )
+    return latest
+
+
+def save_task_type(data: dict, task_type: dict | None, values: dict) -> dict:
+    name_ca = values.get("nomCa", "").strip()
+    name_es = values.get("nomEs", "").strip()
+    color = values.get("color", "").strip()
+    if not name_ca or not name_es:
+        raise ValueError("Cal indicar el nom en català i castellà.")
+    if len(color) != 7 or not color.startswith("#"):
+        raise ValueError("El color ha de ser un codi hexadecimal.")
+    try:
+        int(color[1:], 16)
+    except ValueError as error:
+        raise ValueError("El color ha de ser un codi hexadecimal.") from error
+    active = bool(values.get("actiu", True))
+    if not active and not any(
+        item is not task_type and item.get("actiu", True)
+        for item in data["tipusTasques"]
+    ):
+        raise ValueError("Cal mantenir com a mínim una categoria activa.")
+    if task_type is None:
+        task_type = {"id": f"tt-{uuid.uuid4().hex[:12]}"}
+        data["tipusTasques"].append(task_type)
+    task_type.update(
+        {"nomCa": name_ca, "nomEs": name_es, "color": color, "actiu": active}
+    )
+    return task_type
+
+
+def delete_task_type(data: dict, task_type_id: str) -> str:
+    task_type = next(
+        (item for item in data["tipusTasques"] if item["id"] == task_type_id),
+        None,
+    )
+    if task_type is None:
+        raise ValueError("La categoria no existeix.")
+    if task_type.get("actiu", True) and not any(
+        item.get("actiu", True)
+        for item in data["tipusTasques"]
+        if item["id"] != task_type_id
+    ):
+        raise ValueError("Cal mantenir com a mínim una categoria activa.")
+    used = any(
+        task.get("tipusTascaId") == task_type_id for task in data["tasques"]
+    )
+    if used:
+        task_type["actiu"] = False
+        return "archived"
+    data["tipusTasques"].remove(task_type)
+    return "deleted"
 
 
 def seed_data(today: date | None = None) -> dict:

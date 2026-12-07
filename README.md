@@ -22,6 +22,8 @@ La primera execució inicialitza el fitxer de dades amb dos perfils, cinc tipus 
 
 El fitxer es desa de manera atòmica. La configuració permet canviar-ne la ubicació, obrir-ne la carpeta i fusionar un altre JSON sense duplicar identificadors.
 
+Les categories es poden crear, editar i arxivar des de Configuració. Les categories ja utilitzades s'arxiven per conservar l'historial. A la llista de tasques d'avui es pot seleccionar una entrada per editar-la, reprendre-la o esborrar-la. Els accessos Recents agrupen categoria i descripció i mostren el temps acumulat de totes les jornades.
+
 ## Dependències del sistema
 
 ### Manjaro / Arch Linux
