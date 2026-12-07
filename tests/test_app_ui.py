@@ -45,6 +45,8 @@ class TaskTreeRefreshTests(unittest.TestCase):
             "tipusTasques": [{"id": "type-1", "nomCa": "General", "nomEs": "General"}]
         }
         app.language = "ca"
+        app.recent_filter = None
+        app.date_time_format = "european"
         app.task_sort_column = None
         app.task_sort_descending = False
         app.today_tasks = lambda: [

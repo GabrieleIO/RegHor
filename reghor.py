@@ -3,6 +3,7 @@ import json
 import math
 import os
 import platform
+import shutil
 import tempfile
 import time
 import uuid
@@ -11,6 +12,21 @@ from pathlib import Path
 
 APP_NAME = "RegHor"
 FILE_NAME = "reghor-dades.json"
+BACKUP_DIRECTORY = "Backups"
+BACKUP_RETENTION_DEFAULTS = {
+    "daily": 7,
+    "weekly": 4,
+    "monthly": 12,
+    "quarterly": 4,
+    "yearly": 3,
+}
+BACKUP_DIRECTORY_NAMES = {
+    "daily": "Daily",
+    "weekly": "Weekly",
+    "monthly": "Monthly",
+    "quarterly": "Quarterly",
+    "yearly": "Yearly",
+}
 
 
 class PomodoroTimer:
@@ -96,6 +112,48 @@ def current_time() -> str:
     return datetime.now().strftime("%H:%M")
 
 
+def format_date(value: str, format_key: str = "european") -> str:
+    formats = {
+        "english": "%m/%d/%Y",
+        "european": "%d/%m/%Y",
+        "iso": "%Y-%m-%d",
+    }
+    try:
+        parsed = date.fromisoformat(str(value)[:10])
+    except ValueError:
+        return str(value)
+    return parsed.strftime(formats.get(format_key, formats["european"]))
+
+
+def parse_date(value: str, format_key: str = "european") -> date:
+    formats = {
+        "english": "%m/%d/%Y",
+        "european": "%d/%m/%Y",
+        "iso": "%Y-%m-%d",
+    }
+    parsed = datetime.strptime(value.strip(), formats.get(format_key, formats["european"]))
+    return parsed.date()
+
+
+def format_time(value: str, format_key: str = "european", seconds: bool = False) -> str:
+    input_format = "%H:%M:%S" if len(value) >= 8 else "%H:%M"
+    output_format = (
+        "%I:%M:%S %p" if seconds else "%I:%M %p"
+    ) if format_key == "english" else (
+        "%H:%M:%S" if seconds else "%H:%M"
+    )
+    try:
+        parsed = datetime.strptime(value, input_format)
+    except ValueError:
+        return value
+    return parsed.strftime(output_format).lstrip("0") if format_key == "english" else parsed.strftime(output_format)
+
+
+def parse_time(value: str, format_key: str = "european") -> str:
+    input_format = "%I:%M %p" if format_key == "english" else "%H:%M"
+    return datetime.strptime(value.strip(), input_format).strftime("%H:%M")
+
+
 def minutes_between(start: str, end: str | None) -> int:
     if not start or not end:
         return 0
@@ -107,9 +165,17 @@ def minutes_between(start: str, end: str | None) -> int:
 
 
 def task_minutes(task: dict) -> int:
-    if task.get("horaFi"):
-        return int(task.get("duradaMinuts", 0))
-    return minutes_between(task.get("horaInici", ""), current_time())
+    end = task.get("horaFi") or current_time()
+    elapsed = minutes_between(task.get("horaInici", ""), end)
+    paused = sum(
+        minutes_between(item.get("inici", ""), item.get("fi") or end)
+        for item in task.get("pauses", [])
+    )
+    if task.get("horaFi") and not task.get("pauses"):
+        stored_minutes = int(task.get("duradaMinuts", 0))
+        if stored_minutes > 0:
+            return stored_minutes
+    return max(0, elapsed - paused)
 
 
 def cumulative_task_minutes(
@@ -273,6 +339,34 @@ def set_user_active(data: dict, user_id: str, active: bool) -> dict:
     return user
 
 
+def delete_user(data: dict, user_id: str) -> dict:
+    user = next((item for item in data["usuaris"] if item.get("id") == user_id), None)
+    if user is None:
+        raise ValueError("L'empleat no existeix.")
+    if user.get("actiu", True) and not any(
+        item.get("actiu", True) and item.get("id") != user_id
+        for item in data["usuaris"]
+    ):
+        raise ValueError("Cal mantenir com a mínim un empleat actiu.")
+    journey_ids = {
+        item.get("id")
+        for item in data.get("jornades", [])
+        if item.get("usuariId") == user_id
+    }
+    data["tasques"] = [
+        item for item in data.get("tasques", [])
+        if item.get("usuariId") != user_id and item.get("jornadaId") not in journey_ids
+    ]
+    data["jornades"] = [
+        item for item in data.get("jornades", [])
+        if item.get("usuariId") != user_id
+    ]
+    data["usuaris"] = [
+        item for item in data["usuaris"] if item.get("id") != user_id
+    ]
+    return user
+
+
 def employee_summary(data: dict, user_id: str) -> dict:
     user_journeys = [
         item for item in data["jornades"] if item.get("usuariId") == user_id
@@ -397,6 +491,163 @@ def seed_data(today: date | None = None) -> dict:
     }
 
 
+def empty_data() -> dict:
+    data = seed_data()
+    administrator = data["usuaris"][0]
+    administrator.update(
+        {
+            "id": "u-admin",
+            "nom": "Administrador",
+            "cognoms": "",
+            "adreca": "",
+            "aniversari": "",
+            "fotoBase64": "",
+            "mostrarAdreca": False,
+            "mostrarAniversari": False,
+        }
+    )
+    data["usuaris"] = [administrator]
+    data["jornades"] = []
+    data["tasques"] = []
+    data["preferencies"] = {
+        "backupRetention": dict(BACKUP_RETENTION_DEFAULTS),
+    }
+    return data
+
+
+def normalize_backup_retention(values: dict | None) -> dict[str, int]:
+    values = values if isinstance(values, dict) else {}
+    retention = {}
+    for period, default in BACKUP_RETENTION_DEFAULTS.items():
+        try:
+            count = int(values.get(period, default))
+        except (TypeError, ValueError):
+            count = default
+        retention[period] = min(3650, max(0, count))
+    return retention
+
+
+def backup_directory(path: Path | str | None = None) -> Path:
+    data_path = Path(path) if path else default_data_path()
+    return data_path.parent / BACKUP_DIRECTORY
+
+
+def _backup_period_key(period: str, now: datetime) -> str:
+    if period == "daily":
+        return now.strftime("%Y-%m-%d")
+    if period == "weekly":
+        iso_year, iso_week, _weekday = now.isocalendar()
+        return f"{iso_year}-W{iso_week:02d}"
+    if period == "monthly":
+        return now.strftime("%Y-%m")
+    if period == "quarterly":
+        return f"{now.year}-Q{((now.month - 1) // 3) + 1}"
+    return now.strftime("%Y")
+
+
+def _atomic_copy(source: Path, target: Path) -> Path:
+    target.parent.mkdir(parents=True, exist_ok=True)
+    descriptor, temporary_name = tempfile.mkstemp(
+        prefix=f".{target.name}.", suffix=".tmp", dir=target.parent
+    )
+    temporary = Path(temporary_name)
+    try:
+        with source.open("rb") as source_file, os.fdopen(descriptor, "wb") as target_file:
+            shutil.copyfileobj(source_file, target_file)
+            target_file.flush()
+            os.fsync(target_file.fileno())
+        os.replace(temporary, target)
+    except Exception:
+        temporary.unlink(missing_ok=True)
+        raise
+    return target
+
+
+def _prune_backups(root: Path, retention: dict[str, int]) -> None:
+    for period, directory_name in BACKUP_DIRECTORY_NAMES.items():
+        directory = root / directory_name
+        if not directory.is_dir():
+            continue
+        files = sorted(
+            directory.glob("*.json"),
+            key=lambda item: item.name,
+            reverse=True,
+        )
+        for stale in files[retention[period]:]:
+            stale.unlink()
+
+
+def create_periodic_backups(
+    path: Path | str,
+    retention: dict | None = None,
+    now: datetime | None = None,
+) -> list[Path]:
+    source = Path(path)
+    if not source.is_file():
+        return []
+    counts = normalize_backup_retention(retention)
+    now = now or datetime.now()
+    root = backup_directory(source)
+    created = []
+    for period, directory_name in BACKUP_DIRECTORY_NAMES.items():
+        if counts[period] == 0:
+            continue
+        period_key = _backup_period_key(period, now)
+        target = root / directory_name / f"{period_key}.json"
+        created.append(_atomic_copy(source, target))
+    _prune_backups(root, counts)
+    return created
+
+
+def list_backups(path: Path | str | None = None) -> list[dict]:
+    root = backup_directory(path)
+    backups = []
+    directories = dict(BACKUP_DIRECTORY_NAMES)
+    directories["before_restore"] = "BeforeRestore"
+    for period, directory_name in directories.items():
+        directory = root / directory_name
+        if not directory.is_dir():
+            continue
+        for backup in directory.glob("*.json"):
+            backups.append(
+                {
+                    "period": period,
+                    "key": backup.stem,
+                    "path": backup,
+                    "modified": datetime.fromtimestamp(backup.stat().st_mtime),
+                }
+            )
+    return sorted(
+        backups,
+        key=lambda item: item["modified"],
+        reverse=True,
+    )
+
+
+def restore_backup(
+    backup_path: Path | str,
+    data_path: Path | str,
+    now: datetime | None = None,
+) -> Path | None:
+    source = Path(backup_path).resolve()
+    target = Path(data_path)
+    root = backup_directory(target).resolve()
+    if not source.is_relative_to(root):
+        raise ValueError("La còpia seleccionada no és dins de la carpeta Backups.")
+    if not source.is_file():
+        raise FileNotFoundError(source)
+    restored_data = load_data(source)
+    before_restore = None
+    if target.is_file():
+        timestamp = (now or datetime.now()).strftime("%Y%m%d-%H%M%S-%f")
+        before_restore = _atomic_copy(
+            target,
+            root / "BeforeRestore" / f"abans-restauracio-{timestamp}.json",
+        )
+    atomic_save(restored_data, target)
+    return before_restore
+
+
 def atomic_save(data: dict, path: Path | str | None = None) -> Path:
     target = Path(path) if path else default_data_path()
     target.parent.mkdir(parents=True, exist_ok=True)
@@ -420,7 +671,7 @@ def atomic_save(data: dict, path: Path | str | None = None) -> Path:
 def load_data(path: Path | str | None = None) -> dict:
     target = Path(path) if path else default_data_path()
     if not target.exists():
-        return seed_data()
+        return empty_data()
     with target.open("r", encoding="utf-8") as handle:
         data = json.load(handle)
     if not isinstance(data, dict) or not all(
@@ -444,7 +695,12 @@ def merge_data(base: dict, incoming: dict) -> dict:
     return merged
 
 
-def export_csv(data: dict, target: Path | str, language: str = "ca") -> Path:
+def export_csv(
+    data: dict,
+    target: Path | str,
+    language: str = "ca",
+    date_format: str = "european",
+) -> Path:
     path = Path(target)
     types = {item["id"]: item for item in data["tipusTasques"]}
     users = {item["id"]: item for item in data["usuaris"]}
@@ -461,10 +717,11 @@ def export_csv(data: dict, target: Path | str, language: str = "ca") -> Path:
             writer.writerow(
                 [
                     user_display_name(users.get(task["usuariId"], {})),
-                    journey.get("data", ""),
-                    task.get("horaInici", ""),
-                    task.get("horaFi") or "",
-                    task.get("duradaMinuts", 0),
+                    format_date(journey.get("data", ""), date_format),
+                    format_time(task.get("horaInici", ""), date_format),
+                    format_time(task.get("horaFi", ""), date_format)
+                    if task.get("horaFi") else "",
+                    task_minutes(task),
                     type_name,
                     task.get("descripcio", ""),
                 ]
@@ -472,7 +729,13 @@ def export_csv(data: dict, target: Path | str, language: str = "ca") -> Path:
     return path
 
 
-def export_pdf(data: dict, target: Path | str, title: str, language: str = "ca") -> Path:
+def export_pdf(
+    data: dict,
+    target: Path | str,
+    title: str,
+    language: str = "ca",
+    date_format: str = "european",
+) -> Path:
     from reportlab.lib import colors
     from reportlab.lib.pagesizes import A4
     from reportlab.lib.styles import getSampleStyleSheet
@@ -490,15 +753,12 @@ def export_pdf(data: dict, target: Path | str, title: str, language: str = "ca")
     path = Path(target)
     styles = getSampleStyleSheet()
     styles["Title"].textColor = colors.HexColor("#5949c8")
-    users = {item["id"]: item for item in data["usuaris"]}
     types = {item["id"]: item for item in data["tipusTasques"]}
     journeys = {item["id"]: item for item in data["jornades"]}
     totals = {}
     counts = {}
     for task in data["tasques"]:
-        minutes = task.get("duradaMinuts", 0)
-        if not task.get("horaFi"):
-            minutes = minutes_between(task.get("horaInici", ""), current_time())
+        minutes = task_minutes(task)
         type_id = task["tipusTascaId"]
         totals[type_id] = totals.get(type_id, 0) + minutes
         counts[type_id] = counts.get(type_id, 0) + 1
@@ -537,9 +797,9 @@ def export_pdf(data: dict, target: Path | str, title: str, language: str = "ca")
         chart.add(pie)
 
     rows = [
-        ["Usuari", "Data", "Inici", "Fi", "Minuts", "Tipus", "Descripció"]
+        ["Data", "Inici", "Fi", "Minuts", "Tipus", "Descripció"]
         if language == "ca"
-        else ["Usuario", "Fecha", "Inicio", "Fin", "Minutos", "Tipo", "Descripción"]
+        else ["Fecha", "Inicio", "Fin", "Minutos", "Tipo", "Descripción"]
     ]
     for task in data["tasques"]:
         journey = journeys.get(task["jornadaId"], {})
@@ -547,23 +807,37 @@ def export_pdf(data: dict, target: Path | str, title: str, language: str = "ca")
         type_name = task_type.get("nomEs" if language == "es" else "nomCa", "")
         rows.append(
             [
-                user_display_name(users.get(task["usuariId"], {})),
-                journey.get("data", ""),
-                task.get("horaInici", ""),
-                task.get("horaFi") or "—",
-                str(task.get("duradaMinuts", 0)),
+                format_date(journey.get("data", ""), date_format),
+                format_time(task.get("horaInici", ""), date_format),
+                format_time(task.get("horaFi", ""), date_format)
+                if task.get("horaFi") else "—",
+                str(task_minutes(task)),
                 type_name,
                 task.get("descripcio", ""),
             ]
+        )
+    report_period = data.get("reportPeriod")
+    period_paragraphs = []
+    if isinstance(report_period, (tuple, list)) and len(report_period) == 2:
+        period_start, period_end = report_period
+        period_paragraphs.append(
+            Paragraph(
+                f"{'Període' if language == 'ca' else 'Periodo'}: "
+                f"{format_date(str(period_start), date_format)} – "
+                f"{format_date(str(period_end), date_format)}",
+                styles["Normal"],
+            )
         )
     story = [
         Paragraph("RegHor", styles["Title"]),
         Paragraph(title, styles["Heading2"]),
         Paragraph(
             f"{'Generat' if language == 'ca' else 'Generado'}: "
-            f"{datetime.now().strftime('%Y-%m-%d %H:%M')}",
+            f"{format_date(date.today().isoformat(), date_format)} "
+            f"{format_time(current_time(), date_format)}",
             styles["Normal"],
         ),
+        *period_paragraphs,
         Spacer(1, 8 * mm),
         Paragraph(
             "Llegenda i resum per tipus" if language == "ca"
@@ -599,7 +873,7 @@ def export_pdf(data: dict, target: Path | str, title: str, language: str = "ca")
     table = Table(
         rows,
         repeatRows=1,
-        colWidths=[width * mm for width in (22, 20, 15, 15, 18, 30, 58)],
+        colWidths=[width * mm for width in (25, 16, 16, 20, 38, 63)],
     )
     table.setStyle(
         TableStyle(

@@ -2,24 +2,34 @@ import csv
 import json
 import tempfile
 import unittest
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 
 from reghor import (
     atomic_save,
+    create_periodic_backups,
     cumulative_task_minutes,
+    delete_user,
     delete_task_type,
+    empty_data,
     export_csv,
     export_pdf,
     employee_summary,
+    format_date,
+    format_time,
     load_data,
+    list_backups,
     merge_data,
     minutes_between,
+    parse_date,
+    parse_time,
     recent_task_groups,
+    restore_backup,
     save_task_type,
     save_user_profile,
     set_user_active,
     seed_data,
+    task_minutes,
     PomodoroTimer,
     user_display_name,
 )
@@ -51,6 +61,82 @@ class RegHorDataTests(unittest.TestCase):
             self.assertTrue(loaded["ultimaActualitzacio"])
             self.assertEqual(list(path.parent.glob("*.tmp")), [])
 
+    def test_new_data_has_no_example_work_records(self):
+        with tempfile.TemporaryDirectory() as folder:
+            data = load_data(Path(folder) / "not-created-yet.json")
+
+        self.assertEqual(len(data["usuaris"]), 1)
+        self.assertEqual(data["usuaris"][0]["rol"], "admin")
+        self.assertTrue(data["tipusTasques"])
+        self.assertEqual(data["jornades"], [])
+        self.assertEqual(data["tasques"], [])
+
+    def test_backup_retention_keeps_latest_daily_copies(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "reghor-dades.json"
+            data = empty_data()
+            retention = {
+                "daily": 2,
+                "weekly": 0,
+                "monthly": 0,
+                "quarterly": 0,
+                "yearly": 0,
+            }
+            for day in range(1, 5):
+                data["usuaris"][0]["nom"] = f"Admin {day}"
+                atomic_save(data, path)
+                create_periodic_backups(
+                    path, retention, datetime(2026, 12, day, 9, 0)
+                )
+
+            backups = list_backups(path)
+
+        self.assertEqual([item["key"] for item in backups], ["2026-12-04", "2026-12-03"])
+        self.assertTrue(all(item["period"] == "daily" for item in backups))
+
+    def test_restoring_backup_preserves_pre_restore_copy(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "reghor-dades.json"
+            original = empty_data()
+            original["usuaris"][0]["nom"] = "Dades guardades"
+            atomic_save(original, path)
+            daily_only = {
+                "daily": 1,
+                "weekly": 0,
+                "monthly": 0,
+                "quarterly": 0,
+                "yearly": 0,
+            }
+            backup = create_periodic_backups(
+                path, daily_only, datetime(2026, 12, 7, 9, 0)
+            )[0]
+            changed = empty_data()
+            changed["usuaris"][0]["nom"] = "Dades actuals"
+            atomic_save(changed, path)
+
+            before_restore = restore_backup(
+                backup, path, datetime(2026, 12, 7, 10, 0)
+            )
+            restored = load_data(path)
+
+            self.assertEqual(restored["usuaris"][0]["nom"], "Dades guardades")
+            self.assertIsNotNone(before_restore)
+            self.assertTrue(before_restore.is_file())
+            self.assertEqual(
+                {item["period"] for item in list_backups(path)},
+                {"daily", "before_restore"},
+            )
+
+    def test_restore_rejects_files_outside_the_backups_folder(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "reghor-dades.json"
+            external_file = Path(folder) / "external.json"
+            atomic_save(empty_data(), path)
+            atomic_save(empty_data(), external_file)
+
+            with self.assertRaises(ValueError):
+                restore_backup(external_file, path)
+
     def test_merge_uses_ids_without_duplicating_records(self):
         base = seed_data(date(2026, 12, 6))
         incoming = seed_data(date(2026, 12, 6))
@@ -81,6 +167,25 @@ class RegHorDataTests(unittest.TestCase):
         self.assertEqual(minutes_between("23:40", "00:20"), 40)
         self.assertEqual(minutes_between("09:10", "10:00"), 50)
         self.assertEqual(minutes_between("09:10", None), 0)
+
+    def test_task_pause_intervals_are_excluded_from_duration(self):
+        task = {
+            "horaInici": "09:00",
+            "horaFi": "11:00",
+            "duradaMinuts": 120,
+            "pauses": [{"inici": "09:30", "fi": "10:00"}],
+        }
+
+        self.assertEqual(task_minutes(task), 90)
+
+    def test_date_and_time_formats_round_trip(self):
+        self.assertEqual(format_date("2026-12-07", "english"), "12/07/2026")
+        self.assertEqual(format_date("2026-12-07", "european"), "07/12/2026")
+        self.assertEqual(format_date("2026-12-07", "iso"), "2026-12-07")
+        self.assertEqual(parse_date("12/07/2026", "english").isoformat(), "2026-12-07")
+        self.assertEqual(format_time("13:05", "english"), "1:05 PM")
+        self.assertEqual(parse_time("1:05 PM", "english"), "13:05")
+        self.assertEqual(format_time("13:05", "european"), "13:05")
 
     def test_recent_groups_show_cumulative_time_for_same_task(self):
         data = seed_data(date(2026, 12, 6))
@@ -213,6 +318,35 @@ class RegHorDataTests(unittest.TestCase):
         }
         with self.assertRaises(ValueError):
             set_user_active(data, "only", False)
+
+    def test_deleting_employee_removes_their_profile_and_history_only(self):
+        data = seed_data(date(2026, 12, 6))
+        removed_journey_ids = {
+            item["id"] for item in data["jornades"] if item["usuariId"] == "u-ana"
+        }
+        removed = delete_user(data, "u-ana")
+
+        self.assertEqual(removed["id"], "u-ana")
+        self.assertNotIn("u-ana", {user["id"] for user in data["usuaris"]})
+        self.assertFalse(any(item["usuariId"] == "u-ana" for item in data["jornades"]))
+        self.assertFalse(
+            any(
+                item["usuariId"] == "u-ana" or item["jornadaId"] in removed_journey_ids
+                for item in data["tasques"]
+            )
+        )
+        self.assertTrue(any(user["id"] == "u-pau" for user in data["usuaris"]))
+
+    def test_deleting_last_active_employee_is_rejected(self):
+        data = {
+            "usuaris": [{"id": "only", "nom": "Una", "actiu": True}],
+            "jornades": [],
+            "tasques": [],
+        }
+
+        with self.assertRaises(ValueError):
+            delete_user(data, "only")
+        self.assertEqual([user["id"] for user in data["usuaris"]], ["only"])
 
     def test_pdf_export_creates_a4_report(self):
         data = seed_data(date(2026, 12, 6))
