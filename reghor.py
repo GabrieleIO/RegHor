@@ -1,14 +1,87 @@
 import csv
 import json
+import math
 import os
 import platform
 import tempfile
+import time
 import uuid
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
 APP_NAME = "RegHor"
 FILE_NAME = "reghor-dades.json"
+
+
+class PomodoroTimer:
+    def __init__(
+        self,
+        work_minutes: int = 25,
+        short_break_minutes: int = 5,
+        long_break_minutes: int = 15,
+        cycles_before_long_break: int = 4,
+    ):
+        self.work_minutes = max(1, int(work_minutes))
+        self.short_break_minutes = max(1, int(short_break_minutes))
+        self.long_break_minutes = max(1, int(long_break_minutes))
+        self.cycles_before_long_break = max(1, int(cycles_before_long_break))
+        self.phase = "idle"
+        self.paused = False
+        self.deadline = None
+        self.remaining = 0
+        self.completed_cycles = 0
+
+    def start(self, now: float | None = None) -> None:
+        if self.phase != "idle":
+            raise ValueError("El temporitzador ja té un cicle actiu.")
+        now = time.monotonic() if now is None else now
+        self.phase = "work"
+        self.paused = False
+        self.remaining = self.work_minutes * 60
+        self.deadline = now + self.remaining
+
+    def toggle_pause(self, now: float | None = None) -> None:
+        if self.phase == "idle":
+            raise ValueError("No hi ha cap temporitzador actiu.")
+        now = time.monotonic() if now is None else now
+        if self.paused:
+            self.deadline = now + self.remaining
+            self.paused = False
+        else:
+            self.remaining = max(0, math.ceil(self.deadline - now))
+            self.deadline = None
+            self.paused = True
+
+    def tick(self, now: float | None = None) -> str | None:
+        if self.phase == "idle" or self.paused:
+            return None
+        now = time.monotonic() if now is None else now
+        self.remaining = max(0, math.ceil(self.deadline - now))
+        if self.remaining:
+            return None
+        if self.phase == "work":
+            self.completed_cycles += 1
+            is_long_break = self.completed_cycles % self.cycles_before_long_break == 0
+            self.phase = "long_break" if is_long_break else "short_break"
+            self.remaining = (
+                self.long_break_minutes if is_long_break else self.short_break_minutes
+            ) * 60
+            self.deadline = now + self.remaining
+            return self.phase
+        completed_phase = self.phase
+        if completed_phase == "long_break":
+            self.completed_cycles = 0
+        self.phase = "idle"
+        self.deadline = None
+        self.remaining = 0
+        return "cycle_complete"
+
+    def reset(self) -> None:
+        self.phase = "idle"
+        self.paused = False
+        self.deadline = None
+        self.remaining = 0
+        self.completed_cycles = 0
 
 
 def default_data_path() -> Path:
@@ -209,6 +282,12 @@ def seed_data(today: date | None = None) -> dict:
         "tipusTasques": task_types,
         "jornades": journeys,
         "tasques": tasks,
+        "configuracioPomodoro": {
+            "treballMinuts": 25,
+            "pausaCurtaMinuts": 5,
+            "pausaLlargaMinuts": 15,
+            "ciclesAbansPausaLlarga": 4,
+        },
     }
 
 

@@ -24,20 +24,39 @@ from reghor import (
     recent_task_groups,
     save_task_type,
     seed_data,
+    PomodoroTimer,
 )
 
 LANG = {
     "ca": {
         "today": "Avui", "analytics": "Analítica", "settings": "Configuració",
         "about_title": "Sobre RegHor",
-        "about_intro": "RegHor és una aplicació d'escriptori per registrar la jornada laboral i el temps dedicat a cada tasca.",
+        "about_intro": "RegHor V1.11 és una aplicació d'escriptori per registrar la jornada laboral, organitzar tasques i mantenir el focus.",
         "about_purpose_title": "Propòsit",
         "about_purpose": "Ajuda a saber quan treballes, en què inverteixes el temps i com es reparteix la feina. Les dades es desen localment en un fitxer JSON que pots canviar o compartir.",
         "about_features_title": "Funcions principals",
-        "about_features": "• Jornades: inicia, pausa, reprèn i finalitza la jornada; el temps efectiu descompta les pauses.\n• Tasques: inicia tasques amb categoria i descripció, registra temps manualment i selecciona una tasca d'avui per editar-la, reprendre-la o eliminar-la.\n• Categories: crea, modifica i elimina categories. Les que ja tenen registres s'arxiven per conservar l'historial.\n• Recents: reprèn una combinació de categoria i descripció i consulta el temps total acumulat en totes les jornades.\n• Analítica: consulta totals, percentatges i gràfics per període i per membre de l'equip.\n• Informes: exporta les dades a CSV o crea un informe PDF imprimible.\n• Dades i preferències: importa i fusiona fitxers JSON, tria'n la ubicació, canvia l'idioma o el tema.",
+        "about_features": "• Jornades i tasques: controla el temps efectiu, les pauses i les activitats; les tasques es poden editar, reprendre o eliminar.\n• Categories i recents: organitza activitats i consulta el temps acumulat per categoria i descripció.\n• Analítica i informes: consulta gràfics per període o membre i exporta CSV/PDF.\n• Temporitzador Pomodoro: alterna 25 minuts de focus amb pauses de 5 minuts; després de quatre cicles, fes una pausa llarga. Pots ajustar-ne la durada a Configuració.\n• Temps pendent: la vista Avui avisa del temps treballat que encara no s'ha imputat a cap tasca.\n• Dades i preferències: importa i fusiona JSON, canvia'n la ubicació, l'idioma o el tema.",
         "about_guide_title": "Guia ràpida",
-        "about_guide": "1. Tria el teu perfil a la barra superior.\n2. Prem «Iniciar jornada» quan comencis a treballar.\n3. Selecciona una categoria, escriu una descripció opcional i prem «Iniciar tasca». En acabar, prem «Finalitzar tasca».\n4. Fes una pausa amb el botó de pausa i reprèn la jornada quan tornis.\n5. A «Tasques d'avui», selecciona una fila per editar-la, reprendre-la o eliminar-la. «Recents» mostra els temps acumulats.\n6. Obre «Analítica» per filtrar períodes, consultar percentatges i exportar informes. A «Configuració» gestiona categories i el fitxer de dades.",
+        "about_guide": "1. Tria el perfil a Avui o a la barra d'Analítica.\n2. Inicia la jornada i després una tasca; quan acabis, finalitza la tasca i, al final del dia, la jornada.\n3. Per fer Pomodoro, inicia una tasca i prem «Iniciar focus». En acabar els 25 minuts, descansa; el temporitzador et guiarà en les pauses curtes i llargues.\n4. A «Tasques d'avui», selecciona una fila per editar-la, reprendre-la o eliminar-la. «Recents» mostra el temps acumulat.\n5. L'avís de temps pendent compara el temps treballat amb el temps imputat.\n6. A «Analítica», selecciona membre i període i exporta CSV/PDF. A «Configuració», ajusta categories, Pomodoro i el fitxer de dades.\nDreceres: Ctrl+1 Avui · Ctrl+2 Analítica · Ctrl+3 Configuració · Ctrl+Maj+P pausa/reprèn Pomodoro.",
         "close": "Tancar",
+        "person": "Persona", "start_date": "Inici", "end_date": "Fi",
+        "csv_short": "CSV", "pdf_short": "PDF",
+        "unassigned": "Temps sense assignar", "unassigned_warning": "Tens temps treballat pendent d'imputar.",
+        "unassigned_complete": "Tot el temps treballat està imputat.",
+        "pomodoro": "Temporitzador Pomodoro", "pomodoro_work": "Focus",
+        "pomodoro_short_break": "Pausa curta", "pomodoro_long_break": "Pausa llarga",
+        "pomodoro_idle": "Tria una tasca i inicia un bloc de focus.",
+        "pomodoro_start": "Iniciar focus", "pomodoro_pause": "Pausa timer",
+        "pomodoro_resume": "Reprendre timer", "pomodoro_reset": "Reiniciar",
+        "pomodoro_need_task": "Inicia una tasca abans de començar el Pomodoro.",
+        "invalid_dates": "Introdueix dates vàlides amb el format AAAA-MM-DD.",
+        "invalid_pomodoro_settings": "Els valors han de ser nombres entre 1 i 120.",
+        "pomodoro_work_done": "Bloc completat. Descansa; el temporitzador ja ha iniciat la pausa.",
+        "pomodoro_break_done": "Pausa completada. Quan estiguis a punt, inicia un nou bloc de focus.",
+        "pomodoro_settings": "Cicles Pomodoro", "work_minutes": "Minuts de focus",
+        "short_break_minutes": "Pausa curta (min)", "long_break_minutes": "Pausa llarga (min)",
+        "cycles_long_break": "Blocs abans de pausa llarga",
+        "timer_running": "Atura el temporitzador abans de canviar-ne la configuració.",
         "start_day": "Iniciar jornada", "pause": "Pausa", "resume": "Reprendre",
         "finish_day": "Finalitzar jornada", "worked": "Temps treballat",
         "assigned": "Temps imputat", "start_task": "Iniciar tasca",
@@ -76,14 +95,32 @@ LANG = {
     "es": {
         "today": "Hoy", "analytics": "Analítica", "settings": "Configuración",
         "about_title": "Acerca de RegHor",
-        "about_intro": "RegHor es una aplicación de escritorio para registrar la jornada laboral y el tiempo dedicado a cada tarea.",
+        "about_intro": "RegHor V1.11 es una aplicación de escritorio para registrar la jornada laboral, organizar tareas y mantener la concentración.",
         "about_purpose_title": "Propósito",
         "about_purpose": "Ayuda a saber cuándo trabajas, en qué inviertes el tiempo y cómo se reparte el trabajo. Los datos se guardan localmente en un archivo JSON que puedes cambiar o compartir.",
         "about_features_title": "Funciones principales",
-        "about_features": "• Jornadas: inicia, pausa, reanuda y finaliza la jornada; el tiempo efectivo descuenta las pausas.\n• Tareas: inicia tareas con categoría y descripción, registra tiempo manualmente y selecciona una tarea de hoy para editarla, reanudarla o eliminarla.\n• Categorías: crea, modifica y elimina categorías. Las que ya tienen registros se archivan para conservar el historial.\n• Recientes: reanuda una combinación de categoría y descripción y consulta el tiempo total acumulado en todas las jornadas.\n• Analítica: consulta totales, porcentajes y gráficos por periodo y por miembro del equipo.\n• Informes: exporta los datos a CSV o crea un informe PDF imprimible.\n• Datos y preferencias: importa y fusiona archivos JSON, elige su ubicación, cambia el idioma o el tema.",
+        "about_features": "• Jornadas y tareas: controla el tiempo efectivo, las pausas y las actividades; las tareas se pueden editar, reanudar o eliminar.\n• Categorías y recientes: organiza actividades y consulta el tiempo acumulado por categoría y descripción.\n• Analítica e informes: consulta gráficos por periodo o miembro y exporta CSV/PDF.\n• Temporizador Pomodoro: alterna 25 minutos de concentración con pausas de 5 minutos; después de cuatro ciclos, haz una pausa larga. Puedes ajustar la duración en Configuración.\n• Tiempo pendiente: la vista Hoy avisa del tiempo trabajado que todavía no se ha imputado a ninguna tarea.\n• Datos y preferencias: importa y fusiona JSON, cambia su ubicación, el idioma o el tema.",
         "about_guide_title": "Guía rápida",
-        "about_guide": "1. Elige tu perfil en la barra superior.\n2. Pulsa «Iniciar jornada» cuando empieces a trabajar.\n3. Selecciona una categoría, escribe una descripción opcional y pulsa «Iniciar tarea». Al terminar, pulsa «Finalizar tarea».\n4. Pausa la jornada con el botón de pausa y reanúdala al volver.\n5. En «Tareas de hoy», selecciona una fila para editarla, reanudarla o eliminarla. «Recientes» muestra el tiempo acumulado.\n6. Abre «Analítica» para filtrar periodos, consultar porcentajes y exportar informes. En «Configuración» gestiona categorías y el archivo de datos.",
+        "about_guide": "1. Elige el perfil en Hoy o en la barra de Analítica.\n2. Inicia la jornada y después una tarea; al terminar, finaliza la tarea y, al acabar el día, la jornada.\n3. Para usar Pomodoro, inicia una tarea y pulsa «Iniciar foco». Al terminar los 25 minutos, descansa; el temporizador te guiará con las pausas cortas y largas.\n4. En «Tareas de hoy», selecciona una fila para editarla, reanudarla o eliminarla. «Recientes» muestra el tiempo acumulado.\n5. El aviso de tiempo pendiente compara el tiempo trabajado con el imputado.\n6. En «Analítica», selecciona miembro y periodo y exporta CSV/PDF. En «Configuración», ajusta categorías, Pomodoro y el archivo de datos.\nAtajos: Ctrl+1 Hoy · Ctrl+2 Analítica · Ctrl+3 Configuración · Ctrl+Mayús+P pausa/reanuda Pomodoro.",
         "close": "Cerrar",
+        "person": "Persona", "start_date": "Inicio", "end_date": "Fin",
+        "csv_short": "CSV", "pdf_short": "PDF",
+        "unassigned": "Tiempo sin asignar", "unassigned_warning": "Tienes tiempo trabajado pendiente de imputar.",
+        "unassigned_complete": "Todo el tiempo trabajado está imputado.",
+        "pomodoro": "Temporizador Pomodoro", "pomodoro_work": "Concentración",
+        "pomodoro_short_break": "Pausa corta", "pomodoro_long_break": "Pausa larga",
+        "pomodoro_idle": "Elige una tarea e inicia un bloque de concentración.",
+        "pomodoro_start": "Iniciar concentración", "pomodoro_pause": "Pausar timer",
+        "pomodoro_resume": "Reanudar timer", "pomodoro_reset": "Reiniciar",
+        "pomodoro_need_task": "Inicia una tarea antes de empezar el Pomodoro.",
+        "invalid_dates": "Introduce fechas válidas con el formato AAAA-MM-DD.",
+        "invalid_pomodoro_settings": "Los valores deben ser números entre 1 y 120.",
+        "pomodoro_work_done": "Bloque completado. Descansa; el temporizador ya ha iniciado la pausa.",
+        "pomodoro_break_done": "Pausa completada. Cuando estés listo, inicia un nuevo bloque de concentración.",
+        "pomodoro_settings": "Ciclos Pomodoro", "work_minutes": "Minutos de concentración",
+        "short_break_minutes": "Pausa corta (min)", "long_break_minutes": "Pausa larga (min)",
+        "cycles_long_break": "Bloques antes de pausa larga",
+        "timer_running": "Detén el temporizador antes de cambiar su configuración.",
         "start_day": "Iniciar jornada", "pause": "Pausa", "resume": "Reanudar",
         "finish_day": "Finalizar jornada", "worked": "Tiempo trabajado",
         "assigned": "Tiempo imputado", "start_task": "Iniciar tarea",
@@ -152,6 +189,25 @@ class RegHorApp:
         self.data = load_data(self.path)
         if not self.path.exists():
             atomic_save(self.data, self.path)
+        self.data.setdefault(
+            "configuracioPomodoro",
+            {
+                "treballMinuts": 25,
+                "pausaCurtaMinuts": 5,
+                "pausaLlargaMinuts": 15,
+                "ciclesAbansPausaLlarga": 4,
+            },
+        )
+        self.pomodoro_config = self.data["configuracioPomodoro"]
+        self.pomodoro = PomodoroTimer(
+            work_minutes=self.pomodoro_config.get("treballMinuts", 25),
+            short_break_minutes=self.pomodoro_config.get("pausaCurtaMinuts", 5),
+            long_break_minutes=self.pomodoro_config.get("pausaLlargaMinuts", 15),
+            cycles_before_long_break=self.pomodoro_config.get("ciclesAbansPausaLlarga", 4),
+        )
+        self.pomodoro_task_id = None
+        self.pomodoro_task_template = None
+        self.description_is_placeholder = False
         self.language = "ca"
         self.theme = "system"
         self.dark = False
@@ -171,6 +227,10 @@ class RegHorApp:
         if "clam" in self.style.theme_names():
             self.style.theme_use("clam")
         self._build_shell()
+        self.root.bind_all("<Control-Key-1>", lambda _event: self.show_view("today"))
+        self.root.bind_all("<Control-Key-2>", lambda _event: self.show_view("analytics"))
+        self.root.bind_all("<Control-Key-3>", lambda _event: self.show_view("settings"))
+        self.root.bind_all("<Control-Shift-Key-P>", lambda _event: self.toggle_pomodoro_pause())
         self.apply_theme()
         self.refresh()
         self.tick()
@@ -200,7 +260,7 @@ class RegHorApp:
         self.nav_host.pack(fill="x", padx=9, pady=(22, 0))
         self.brand_button = tk.Button(
             self.nav_host,
-            text="  ◆  RegHor V1.10",
+            text="  ◆  RegHor V1.11",
             anchor="w",
             relief="flat",
             borderwidth=0,
@@ -226,44 +286,95 @@ class RegHorApp:
         self.topbar = tk.Frame(self.work_area, height=66)
         self.topbar.pack(fill="x")
         self.topbar.pack_propagate(False)
-        self.profile_var = tk.StringVar()
-        self.profile_box = ttk.Combobox(
-            self.topbar, textvariable=self.profile_var, state="readonly", width=23
-        )
-        self.profile_box.pack(side="left", padx=(25, 8), pady=15)
-        self.profile_box.bind("<<ComboboxSelected>>", self.on_profile_change)
         self.language_button = ttk.Button(self.topbar, text="CA", command=self.toggle_language)
         self.language_button.pack(side="right", padx=(5, 23), pady=15)
         self.theme_button = ttk.Button(self.topbar, text="◐", command=self.toggle_theme)
         self.theme_button.pack(side="right", padx=5, pady=15)
         self.pages = tk.Frame(self.work_area)
         self.pages.pack(fill="both", expand=True)
-        self.page_frames = {
-            "today": tk.Frame(self.pages),
-            "analytics": tk.Frame(self.pages),
-            "settings": tk.Frame(self.pages),
-        }
+        self.page_frames = {}
+        self.page_contents = {}
+        self.page_canvases = {}
+        for name in ("today", "analytics", "settings"):
+            container, content, canvas = self._create_scroll_page(self.pages)
+            self.page_frames[name] = container
+            self.page_contents[name] = content
+            self.page_canvases[name] = canvas
         self._build_today_page()
         self._build_analytics_page()
         self._build_settings_page()
         self.show_view("today")
 
+    def _create_scroll_page(self, parent):
+        container = tk.Frame(parent)
+        canvas = tk.Canvas(container, borderwidth=0, highlightthickness=0)
+        scrollbar = ttk.Scrollbar(container, orient="vertical", command=canvas.yview)
+        content = tk.Frame(canvas)
+        window_id = canvas.create_window((0, 0), window=content, anchor="nw")
+        canvas.configure(yscrollcommand=scrollbar.set)
+        canvas.pack(side="left", fill="both", expand=True)
+        scrollbar.pack(side="right", fill="y")
+        content.bind(
+            "<Configure>",
+            lambda _event, target=canvas: target.configure(scrollregion=target.bbox("all")),
+        )
+        canvas.bind(
+            "<Configure>",
+            lambda event, target=canvas, item=window_id: target.itemconfigure(
+                item, width=event.width
+            ),
+        )
+        canvas.bind(
+            "<Enter>",
+            lambda _event, target=canvas: self._bind_mousewheel(target),
+        )
+        canvas.bind("<Leave>", lambda _event: self._unbind_mousewheel())
+        return container, content, canvas
+
+    def _bind_mousewheel(self, canvas) -> None:
+        self.root.bind_all(
+            "<MouseWheel>",
+            lambda event: canvas.yview_scroll(int(-event.delta / 120), "units"),
+        )
+        self.root.bind_all(
+            "<Button-4>", lambda _event: canvas.yview_scroll(-1, "units")
+        )
+        self.root.bind_all(
+            "<Button-5>", lambda _event: canvas.yview_scroll(1, "units")
+        )
+
+    def _unbind_mousewheel(self) -> None:
+        self.root.unbind_all("<MouseWheel>")
+        self.root.unbind_all("<Button-4>")
+        self.root.unbind_all("<Button-5>")
+
     def _build_today_page(self) -> None:
-        page = self.page_frames["today"]
+        page = self.page_contents["today"]
         self._page_heading(page, "today")
         journey = self._card(page)
         journey.pack(fill="x", padx=25, pady=(2, 13))
         journey.grid_columnconfigure(0, weight=2)
-        journey.grid_columnconfigure(1, weight=2)
-        journey.grid_columnconfigure(2, weight=3)
+        journey.grid_columnconfigure(1, weight=1)
+        journey.grid_columnconfigure(2, weight=1)
+        journey.grid_columnconfigure(3, weight=3)
+        self.profile_label = ttk.Label(journey, text="", style="Muted.TLabel")
+        self.profile_label.grid(row=0, column=0, sticky="w", padx=17, pady=(11, 0))
+        self.profile_var = tk.StringVar()
+        self.profile_box = ttk.Combobox(
+            journey, textvariable=self.profile_var, state="readonly", width=19
+        )
+        self.profile_box.grid(row=1, column=0, sticky="w", padx=17, pady=(2, 0))
+        self.profile_box.bind("<<ComboboxSelected>>", self.on_profile_change)
         self.journey_status = ttk.Label(journey, text="", style="CardTitle.TLabel")
-        self.journey_status.grid(row=0, column=0, sticky="w", padx=17, pady=(14, 2))
+        self.journey_status.grid(row=2, column=0, sticky="w", padx=17, pady=(3, 0))
         self.journey_time = ttk.Label(journey, text="", style="Muted.TLabel")
-        self.journey_time.grid(row=1, column=0, sticky="w", padx=17, pady=(0, 13))
+        self.journey_time.grid(row=3, column=0, sticky="w", padx=17, pady=(0, 8))
         self.worked_value = self._metric(journey, "worked", 1)
         self.assigned_value = self._metric(journey, "assigned", 2)
+        self.worked_value.master.grid_configure(rowspan=4)
+        self.assigned_value.master.grid_configure(rowspan=4)
         actions = tk.Frame(journey)
-        actions.grid(row=0, column=3, rowspan=2, sticky="e", padx=12)
+        actions.grid(row=0, column=3, rowspan=4, sticky="e", padx=12)
         self.start_day_button = ttk.Button(
             actions, text="", style="Accent.TButton", command=self.start_journey
         )
@@ -283,8 +394,11 @@ class RegHorApp:
         task_input.pack(fill="x", padx=12, pady=7)
         self.description_var = tk.StringVar()
         self.description_entry = ttk.Entry(task_input, textvariable=self.description_var)
+        self.description_entry.configure(style="Placeholder.TEntry")
         self.description_entry.pack(side="left", fill="x", expand=True, padx=(0, 8))
         self.description_entry.bind("<Return>", lambda _event: self.toggle_task())
+        self.description_entry.bind("<FocusIn>", self._clear_description_placeholder)
+        self.description_entry.bind("<FocusOut>", self._restore_description_placeholder)
         self.finish_task_button = ttk.Button(
             task_input, text="", command=self.finish_active_task
         )
@@ -295,6 +409,38 @@ class RegHorApp:
         self.start_task_button.pack(side="left")
         self.recent_frame = tk.Frame(quick)
         self.recent_frame.pack(fill="x", padx=12, pady=(2, 10))
+        self.unassigned_label = ttk.Label(quick, text="", style="Muted.TLabel")
+        self.unassigned_label.pack(anchor="w", padx=16, pady=(0, 8))
+
+        pomodoro_card = self._card(page)
+        pomodoro_card.pack(fill="x", padx=25, pady=(0, 13))
+        pomodoro_row = tk.Frame(pomodoro_card)
+        pomodoro_row.pack(fill="x", padx=14, pady=10)
+        self.pomodoro_title = ttk.Label(
+            pomodoro_row, text="", style="CardTitle.TLabel"
+        )
+        self.pomodoro_title.pack(anchor="w")
+        pomodoro_controls = tk.Frame(pomodoro_row)
+        pomodoro_controls.pack(fill="x", pady=(6, 0))
+        self.pomodoro_status = ttk.Label(pomodoro_controls, text="", style="Muted.TLabel")
+        self.pomodoro_status.pack(side="left", padx=(0, 12))
+        self.pomodoro_progress = ttk.Progressbar(
+            pomodoro_controls, orient="horizontal", mode="determinate", maximum=100,
+        )
+        self.pomodoro_progress.pack(side="left", fill="x", expand=True, padx=(0, 10))
+        self.pomodoro_start_button = ttk.Button(
+            pomodoro_controls, text="", style="Accent.TButton",
+            command=self.start_pomodoro,
+        )
+        self.pomodoro_start_button.pack(side="left", padx=3)
+        self.pomodoro_pause_button = ttk.Button(
+            pomodoro_controls, text="", command=self.toggle_pomodoro_pause,
+        )
+        self.pomodoro_pause_button.pack(side="left", padx=3)
+        self.pomodoro_reset_button = ttk.Button(
+            pomodoro_controls, text="", command=self.reset_pomodoro,
+        )
+        self.pomodoro_reset_button.pack(side="left", padx=3)
 
         lower = tk.Frame(page)
         lower.pack(fill="both", expand=True, padx=25, pady=(0, 22))
@@ -346,44 +492,54 @@ class RegHorApp:
         self.personal_legend.pack(fill="x", padx=16, pady=(0, 14))
 
     def _build_analytics_page(self) -> None:
-        page = self.page_frames["analytics"]
+        page = self.page_contents["analytics"]
         self._page_heading(page, "analytics")
         filters = self._card(page)
         filters.pack(fill="x", padx=25, pady=(0, 12))
         self.period_var = tk.StringVar(value="today")
-        self.period_label = ttk.Label(filters, text=self.tr("period"))
-        self.period_label.pack(side="left", padx=(13, 6), pady=12)
+        self.person_label = ttk.Label(filters, text="")
+        self.person_label.pack(side="left", padx=(12, 4), pady=12)
+        self.analytics_user_var = tk.StringVar()
+        self.analytics_user_box = ttk.Combobox(
+            filters, textvariable=self.analytics_user_var, state="readonly", width=14
+        )
+        self.analytics_user_box.pack(side="left", padx=(0, 10), pady=10)
+        self.analytics_user_box.bind(
+            "<<ComboboxSelected>>", lambda _event: self.refresh_analytics()
+        )
+        self.period_label = ttk.Label(filters, text="")
+        self.period_label.pack(side="left", padx=(0, 4), pady=12)
         self.period_box = ttk.Combobox(
             filters,
             textvariable=self.period_var,
             state="readonly",
-            width=18,
+            width=12,
             values=("today", "week", "month", "last_month", "custom"),
         )
         self.period_box.pack(side="left", pady=10)
         self.period_box.bind("<<ComboboxSelected>>", self.on_period_change)
-        self.analytics_user_var = tk.StringVar()
-        self.analytics_user_box = ttk.Combobox(
-            filters, textvariable=self.analytics_user_var, state="readonly", width=18
-        )
-        self.analytics_user_box.pack(side="left", padx=8, pady=10)
-        self.analytics_user_box.bind(
-            "<<ComboboxSelected>>", lambda _event: self.refresh_analytics()
-        )
         self.custom_start_var = tk.StringVar(value=date.today().isoformat())
         self.custom_end_var = tk.StringVar(value=date.today().isoformat())
-        self.custom_start_entry = ttk.Entry(filters, textvariable=self.custom_start_var, width=12)
-        self.custom_end_entry = ttk.Entry(filters, textvariable=self.custom_end_var, width=12)
-        self.custom_start_entry.pack(side="left", padx=4)
-        self.custom_end_entry.pack(side="left", padx=4)
-        self.custom_start_entry.bind("<Return>", lambda _event: self.refresh_analytics())
-        self.custom_end_entry.bind("<Return>", lambda _event: self.refresh_analytics())
-        export_frame = tk.Frame(page)
-        export_frame.pack(fill="x", padx=25, pady=(0, 10))
-        self.pdf_button = ttk.Button(export_frame, text="", command=self.save_pdf)
-        self.pdf_button.pack(side="right", padx=(5, 0))
-        self.csv_button = ttk.Button(export_frame, text="", command=self.save_csv)
-        self.csv_button.pack(side="right")
+        self.start_date_label = ttk.Label(filters, text="")
+        self.start_date_label.pack(side="left", padx=(10, 4))
+        self.custom_start_entry = ttk.Entry(filters, textvariable=self.custom_start_var, width=10)
+        self.custom_start_entry.pack(side="left", padx=(0, 5), pady=10)
+        self.custom_end_label = ttk.Label(filters, text="")
+        self.custom_end_label.pack(side="left", padx=(3, 4))
+        self.custom_end_entry = ttk.Entry(filters, textvariable=self.custom_end_var, width=10)
+        self.custom_end_entry.pack(side="left", padx=(0, 5), pady=10)
+        self.custom_start_entry.bind("<Return>", self.on_custom_date_change)
+        self.custom_end_entry.bind("<Return>", self.on_custom_date_change)
+        self.custom_start_entry.bind("<FocusOut>", self.on_custom_date_change)
+        self.custom_end_entry.bind("<FocusOut>", self.on_custom_date_change)
+        self.pdf_button = ttk.Button(
+            filters, text="", command=self.save_pdf, width=5
+        )
+        self.pdf_button.pack(side="right", padx=(3, 10), pady=10)
+        self.csv_button = ttk.Button(
+            filters, text="", command=self.save_csv, width=5
+        )
+        self.csv_button.pack(side="right", padx=3, pady=10)
 
         charts = tk.Frame(page)
         charts.pack(fill="x", padx=25, pady=(0, 12))
@@ -409,54 +565,14 @@ class RegHorApp:
         self.analytics_tree.pack(fill="both", expand=True, padx=11, pady=(0, 12))
 
     def _build_settings_page(self) -> None:
-        page = self.page_frames["settings"]
+        page = self.page_contents["settings"]
         self._page_heading(page, "settings")
-        card = self._card(page)
-        card.pack(fill="x", padx=25, pady=(0, 12))
-        self._section_heading(card, "environment")
-        self.environment_label = ttk.Label(card, text="")
-        self.environment_label.pack(anchor="w", padx=15, pady=(0, 7))
-        self.path_label = ttk.Label(card, text="", wraplength=850)
-        self.path_label.pack(anchor="w", padx=15, pady=(0, 14))
-        actions = tk.Frame(card)
-        actions.pack(fill="x", padx=12, pady=(0, 12))
-        self.change_path_button = ttk.Button(actions, text="", command=self.change_data_path)
-        self.change_path_button.pack(side="left", padx=(0, 6))
-        self.open_folder_button = ttk.Button(actions, text="", command=self.open_data_folder)
-        self.open_folder_button.pack(side="left", padx=6)
-        self.import_button = ttk.Button(actions, text="", command=self.import_json)
-        self.import_button.pack(side="left", padx=6)
-
-        preferences = self._card(page)
-        preferences.pack(fill="x", padx=25, pady=12)
-        self._section_heading(preferences, "settings")
-        body = tk.Frame(preferences)
-        body.pack(fill="x", padx=15, pady=(0, 15))
-        self.language_label = ttk.Label(body, text=self.tr("language"))
-        self.language_label.grid(row=0, column=0, sticky="w", pady=5)
-        self.settings_language = ttk.Combobox(
-            body, state="readonly", width=12, values=("Català", "Español")
-        )
-        self.settings_language.current(0)
-        self.settings_language.grid(row=0, column=1, sticky="w", padx=15, pady=5)
-        self.settings_language.bind("<<ComboboxSelected>>", self.on_settings_language)
-        self.theme_label = ttk.Label(body, text=self.tr("theme"))
-        self.theme_label.grid(row=1, column=0, sticky="w", pady=5)
-        self.settings_theme = ttk.Combobox(
-            body, state="readonly", width=12,
-            values=(self.tr("system"), self.tr("light"), self.tr("dark")),
-        )
-        self.settings_theme.current(0)
-        self.settings_theme.grid(row=1, column=1, sticky="w", padx=15, pady=5)
-        self.settings_theme.bind("<<ComboboxSelected>>", self.on_settings_theme)
-
         categories = self._card(page)
-        categories.pack(fill="both", expand=True, padx=25, pady=(0, 20))
+        categories.pack(fill="x", expand=False, padx=25, pady=(0, 13))
         self._section_heading(categories, "categories")
         category_content = tk.Frame(categories)
-        category_content.pack(fill="both", expand=True, padx=12, pady=(0, 12))
+        category_content.pack(fill="x", padx=12, pady=(0, 12))
         category_content.grid_columnconfigure(0, weight=1)
-        category_content.grid_rowconfigure(0, weight=1)
         self.category_tree = ttk.Treeview(
             category_content,
             columns=("name_ca", "name_es", "color", "active"),
@@ -486,6 +602,81 @@ class RegHorApp:
             command=self.delete_category,
         )
         self.delete_category_button.pack(fill="x", pady=5)
+
+        settings_row = tk.Frame(page)
+        settings_row.pack(fill="x", padx=25, pady=(0, 13))
+        settings_row.grid_columnconfigure(0, weight=3)
+        settings_row.grid_columnconfigure(1, weight=2)
+        card = self._card(settings_row)
+        card.grid(row=0, column=0, sticky="nsew", padx=(0, 7))
+        self._section_heading(card, "environment")
+        self.environment_label = ttk.Label(card, text="")
+        self.environment_label.pack(anchor="w", padx=15, pady=(0, 7))
+        self.path_label = ttk.Label(card, text="", wraplength=600)
+        self.path_label.pack(anchor="w", padx=15, pady=(0, 14))
+        actions = tk.Frame(card)
+        actions.pack(fill="x", padx=12, pady=(0, 12))
+        self.change_path_button = ttk.Button(actions, text="", command=self.change_data_path)
+        self.change_path_button.pack(side="left", padx=(0, 6))
+        self.open_folder_button = ttk.Button(actions, text="", command=self.open_data_folder)
+        self.open_folder_button.pack(side="left", padx=6)
+        self.import_button = ttk.Button(actions, text="", command=self.import_json)
+        self.import_button.pack(side="left", padx=6)
+
+        preferences = self._card(settings_row)
+        preferences.grid(row=0, column=1, sticky="nsew", padx=(7, 0))
+        self._section_heading(preferences, "settings")
+        body = tk.Frame(preferences)
+        body.pack(fill="x", padx=15, pady=(0, 15))
+        self.language_label = ttk.Label(body, text=self.tr("language"))
+        self.language_label.grid(row=0, column=0, sticky="w", pady=5)
+        self.settings_language = ttk.Combobox(
+            body, state="readonly", width=12, values=("Català", "Español")
+        )
+        self.settings_language.current(0)
+        self.settings_language.grid(row=0, column=1, sticky="w", padx=7, pady=5)
+        self.settings_language.bind("<<ComboboxSelected>>", self.on_settings_language)
+        self.theme_label = ttk.Label(body, text=self.tr("theme"))
+        self.theme_label.grid(row=1, column=0, sticky="w", pady=5)
+        self.settings_theme = ttk.Combobox(
+            body, state="readonly", width=12,
+            values=(self.tr("system"), self.tr("light"), self.tr("dark")),
+        )
+        self.settings_theme.current(0)
+        self.settings_theme.grid(row=1, column=1, sticky="w", padx=7, pady=5)
+        self.settings_theme.bind("<<ComboboxSelected>>", self.on_settings_theme)
+
+        pomodoro_settings = self._card(page)
+        pomodoro_settings.pack(fill="x", padx=25, pady=(0, 20))
+        self._section_heading(pomodoro_settings, "pomodoro_settings")
+        pomodoro_form = tk.Frame(pomodoro_settings)
+        pomodoro_form.pack(fill="x", padx=15, pady=(0, 15))
+        config = self.pomodoro_config
+        self.pomodoro_work_var = tk.IntVar(value=config.get("treballMinuts", 25))
+        self.pomodoro_short_var = tk.IntVar(value=config.get("pausaCurtaMinuts", 5))
+        self.pomodoro_long_var = tk.IntVar(value=config.get("pausaLlargaMinuts", 15))
+        self.pomodoro_cycles_var = tk.IntVar(value=config.get("ciclesAbansPausaLlarga", 4))
+        self.pomodoro_setting_vars = (
+            ("work_minutes", self.pomodoro_work_var),
+            ("short_break_minutes", self.pomodoro_short_var),
+            ("long_break_minutes", self.pomodoro_long_var),
+            ("cycles_long_break", self.pomodoro_cycles_var),
+        )
+        self.pomodoro_setting_vars_map = {}
+        for column, (key, variable) in enumerate(self.pomodoro_setting_vars):
+            field = tk.Frame(pomodoro_form)
+            field.grid(row=0, column=column, sticky="w", padx=(0, 18))
+            setting_label = ttk.Label(field, text=self.tr(key))
+            setting_label.pack(anchor="w")
+            self.pomodoro_setting_vars_map[key] = setting_label
+            ttk.Spinbox(
+                field, from_=1, to=120, width=6, textvariable=variable,
+                command=self.save_pomodoro_settings,
+            ).pack(anchor="w", pady=(4, 0))
+            spinbox = field.winfo_children()[-1]
+            spinbox.bind("<FocusOut>", self.save_pomodoro_settings)
+            spinbox.bind("<Return>", self.save_pomodoro_settings)
+            self.pomodoro_setting_vars_map[f"{key}_input"] = spinbox
 
     def _page_heading(self, page: tk.Frame, key: str) -> None:
         heading = tk.Frame(page)
@@ -518,10 +709,12 @@ class RegHorApp:
         return value
 
     def show_view(self, name: str) -> None:
+        self._unbind_mousewheel()
         self.view = name
         for frame in self.page_frames.values():
             frame.pack_forget()
         self.page_frames[name].pack(fill="both", expand=True)
+        self._bind_mousewheel(self.page_canvases[name])
         self.set_heading(name)
         for key, button in self.nav_buttons.items():
             button.configure(
@@ -556,7 +749,7 @@ class RegHorApp:
         title_block.pack(side="left", padx=13)
         tk.Label(
             title_block,
-            text="RegHor V1.10",
+            text="RegHor V1.11",
             bg=self.palette["surface"],
             fg=self.palette["text"],
             font=("TkDefaultFont", 17, "bold"),
@@ -637,6 +830,8 @@ class RegHorApp:
         self.nav_host.configure(bg="#111827")
         for frame in self.page_frames.values():
             frame.configure(bg=color["window"])
+        for frame in self.page_contents.values():
+            frame.configure(bg=color["window"])
         for widget in self.root.winfo_children():
             self._apply_widget_theme(widget, color)
         self.style.configure(
@@ -660,6 +855,10 @@ class RegHorApp:
         self.style.configure(
             "Muted.TLabel", background=color["surface"], foreground=color["muted"],
             font=("TkDefaultFont", 9),
+        )
+        self.style.configure(
+            "Warning.TLabel", background=color["surface"], foreground="#d97706",
+            font=("TkDefaultFont", 9, "bold"),
         )
         self.style.configure(
             "Metric.TLabel", background=color["surface"], foreground=color["text"],
@@ -687,6 +886,13 @@ class RegHorApp:
             bordercolor=color["border"], insertcolor=color["text"],
         )
         self.style.configure(
+            "Placeholder.TEntry",
+            fieldbackground=color["surface"],
+            foreground=color["muted"],
+            bordercolor=color["border"],
+            insertcolor=color["text"],
+        )
+        self.style.configure(
             "TCombobox", fieldbackground=color["surface"], foreground=color["text"],
             background=color["surface"], arrowcolor=color["text"],
         )
@@ -707,11 +913,21 @@ class RegHorApp:
             "Treeview", background=[("selected", color["soft"])],
             foreground=[("selected", color["text"])],
         )
+        self.style.configure(
+            "Horizontal.TProgressbar",
+            troughcolor=color["border"],
+            background=color["accent"],
+            bordercolor=color["border"],
+        )
         self.refresh_canvases()
 
     def _apply_widget_theme(self, widget, color: dict) -> None:
         if isinstance(widget, tk.Canvas):
             widget.configure(bg=color["canvas"])
+        elif widget in getattr(self, "page_contents", {}).values():
+            widget.configure(bg=color["window"])
+        elif widget in getattr(self, "page_frames", {}).values():
+            widget.configure(bg=color["window"])
         elif isinstance(widget, tk.Frame) and widget not in (
             self.sidebar, self.nav_host
         ):
@@ -768,15 +984,15 @@ class RegHorApp:
         self.finish_day_button.configure(text=f"✓  {self.tr('finish_day')}")
         self.start_task_button.configure(text=f"▶  {self.tr('start_task')}")
         self.finish_task_button.configure(text=f"✓  {self.tr('finish_task')}")
-        if not self.description_var.get() or self.description_var.get() == self.tr("description"):
-            self.description_var.set(self.tr("description"))
-            self.description_entry.bind("<FocusIn>", self._clear_description_placeholder)
+        self.profile_label.configure(text=self.tr("person"))
+        if self.description_is_placeholder or not self.description_var.get():
+            self._set_description_placeholder()
         self.manual_button.configure(text=f"+  {self.tr('manual')}")
         self.edit_button.configure(text=self.tr("edit"))
         self.resume_button.configure(text=self.tr("resume"))
         self.delete_button.configure(text=self.tr("delete"))
-        self.pdf_button.configure(text=self.tr("export_pdf"))
-        self.csv_button.configure(text=self.tr("export_csv"))
+        self.pdf_button.configure(text=self.tr("pdf_short"))
+        self.csv_button.configure(text=self.tr("csv_short"))
         self.change_path_button.configure(text=self.tr("change_file"))
         self.open_folder_button.configure(text=self.tr("open_folder"))
         self.import_button.configure(text=self.tr("import"))
@@ -791,8 +1007,19 @@ class RegHorApp:
         self.settings_theme.configure(values=(self.tr("system"), self.tr("light"), self.tr("dark")))
         self.settings_theme.current(("system", "light", "dark").index(self.theme))
         self.period_label.configure(text=self.tr("period"))
+        self.person_label.configure(text=self.tr("person"))
+        period_keys = ("today", "week", "month", "last_month", "custom")
+        self.period_box.configure(values=tuple(self.tr(key) for key in period_keys))
+        self.period_box.current(period_keys.index(self.period_key))
+        self.start_date_label.configure(text=f"{self.tr('start_date')}:")
+        self.custom_end_label.configure(text=f"{self.tr('end_date')}:")
         self.language_label.configure(text=self.tr("language"))
         self.theme_label.configure(text=self.tr("theme"))
+        self.pomodoro_title.configure(text=self.tr("pomodoro"))
+        self._refresh_pomodoro()
+        for key, _variable in self.pomodoro_setting_vars:
+            label = self.pomodoro_setting_vars_map[key]
+            label.configure(text=self.tr(key))
         for label, key in self.section_labels:
             label.configure(text=self.tr(key))
         self._refresh_analytics_user_choices()
@@ -803,9 +1030,19 @@ class RegHorApp:
         self.set_heading(self.view)
 
     def _clear_description_placeholder(self, _event=None) -> None:
-        if self.description_var.get() == self.tr("description"):
+        if self.description_is_placeholder:
             self.description_var.set("")
-            self.description_entry.unbind("<FocusIn>")
+            self.description_is_placeholder = False
+            self.description_entry.configure(style="TEntry")
+
+    def _restore_description_placeholder(self, _event=None) -> None:
+        if not self.description_var.get().strip():
+            self._set_description_placeholder()
+
+    def _set_description_placeholder(self) -> None:
+        self.description_var.set(self.tr("description"))
+        self.description_is_placeholder = True
+        self.description_entry.configure(style="Placeholder.TEntry")
 
     def environment_name(self) -> str:
         if sys.platform.startswith("win"):
@@ -879,6 +1116,17 @@ class RegHorApp:
         )
         self.worked_value.configure(text=format_duration(self.worked_minutes()))
         self.assigned_value.configure(text=format_duration(self.assigned_minutes()))
+        unassigned = self.worked_minutes() - self.assigned_minutes()
+        if unassigned > 0:
+            self.unassigned_label.configure(
+                text=f"{self.tr('unassigned')}: {format_duration(unassigned)} · {self.tr('unassigned_warning')}",
+                style="Warning.TLabel",
+            )
+        else:
+            self.unassigned_label.configure(
+                text=f"{self.tr('unassigned')}: {self.tr('unassigned_complete')}",
+                style="Muted.TLabel",
+            )
         if day and day["estat"] != "finalitzada":
             self.start_day_button.state(["disabled"])
             if day["estat"] == "finalitzada":
@@ -904,11 +1152,13 @@ class RegHorApp:
             self._render_task_tree()
             self._render_recent_tasks()
             self._render_personal_chart()
+            self._refresh_pomodoro()
             return
         self._render_type_picker()
         self._render_task_tree()
         self._render_recent_tasks()
         self._render_personal_chart()
+        self._refresh_pomodoro()
 
     def _render_type_picker(self) -> None:
         for child in self.type_picker.winfo_children():
@@ -1134,6 +1384,8 @@ class RegHorApp:
         else:
             day.setdefault("pauses", []).append({"inici": current_time(), "fi": None})
             day["estat"] = "en_pausa"
+            if self.pomodoro.phase == "work" and not self.pomodoro.paused:
+                self.toggle_pomodoro_pause()
         self.persist()
 
     def finish_journey(self) -> None:
@@ -1150,34 +1402,46 @@ class RegHorApp:
             if not task.get("horaFi"):
                 task["horaFi"] = now
                 task["duradaMinuts"] = self.duration(task["horaInici"], now)
+        self.pomodoro.reset()
+        self.pomodoro_task_id = None
         self.persist()
 
     def toggle_task(self) -> None:
         active = self.active_task()
         if active:
-            active["horaFi"] = current_time()
-            active["duradaMinuts"] = self.duration(active["horaInici"], active["horaFi"])
+            messagebox.showinfo("RegHor", self.tr("task_active"), parent=self.root)
+            return
+        self.start_task_entry()
+
+    def start_task_entry(
+        self,
+        type_id: str | None = None,
+        description: str | None = None,
+    ) -> dict | None:
         day = self.today_journey()
         if not day or day["estat"] != "en_curs":
             messagebox.showinfo("RegHor", self.tr("start_first"), parent=self.root)
-            return
-        description = self.description_var.get().strip()
-        if description == self.tr("description"):
-            description = ""
-        self.data["tasques"].append(
-            {
-                "id": new_id("task"),
-                "usuariId": self.current_user_id,
-                "jornadaId": day["id"],
-                "tipusTascaId": self.selected_type_id,
-                "horaInici": current_time(),
-                "horaFi": None,
-                "duradaMinuts": 0,
-                "descripcio": description or self._type_name(self.selected_type_id),
-            }
-        )
+            return None
+        if description is None:
+            description = self.description_var.get().strip()
+            if self.description_is_placeholder or description == self.tr("description"):
+                description = ""
+        if type_id is not None:
+            self.selected_type_id = type_id
+        task = {
+            "id": new_id("task"),
+            "usuariId": self.current_user_id,
+            "jornadaId": day["id"],
+            "tipusTascaId": self.selected_type_id,
+            "horaInici": current_time(),
+            "horaFi": None,
+            "duradaMinuts": 0,
+            "descripcio": description or self._type_name(self.selected_type_id),
+        }
+        self.data["tasques"].append(task)
         self.description_var.set("")
         self.persist()
+        return task
 
     def finish_active_task(self) -> None:
         active = self.active_task()
@@ -1186,6 +1450,189 @@ class RegHorApp:
         active["horaFi"] = current_time()
         active["duradaMinuts"] = self.duration(active["horaInici"], active["horaFi"])
         self.persist()
+
+    def save_pomodoro_settings(self, _event=None) -> None:
+        if self.pomodoro.phase != "idle":
+            return
+        config_keys = {
+            "work_minutes": "treballMinuts",
+            "short_break_minutes": "pausaCurtaMinuts",
+            "long_break_minutes": "pausaLlargaMinuts",
+            "cycles_long_break": "ciclesAbansPausaLlarga",
+        }
+        try:
+            values = [int(variable.get()) for _key, variable in self.pomodoro_setting_vars]
+        except (ValueError, tk.TclError):
+            messagebox.showwarning(
+                "RegHor",
+                self.tr("invalid_pomodoro_settings"),
+                parent=self.root,
+            )
+            for key, variable in self.pomodoro_setting_vars:
+                variable.set(self.pomodoro_config.get(config_keys[key], 25))
+            return
+        if any(value < 1 or value > 120 for value in values):
+            messagebox.showwarning(
+                "RegHor",
+                self.tr("invalid_pomodoro_settings"),
+                parent=self.root,
+            )
+            for key, variable in self.pomodoro_setting_vars:
+                variable.set(self.pomodoro_config.get(config_keys[key], 25))
+            return
+        work, short_break, long_break, cycles = values
+        self.pomodoro_config = {
+            "treballMinuts": work,
+            "pausaCurtaMinuts": short_break,
+            "pausaLlargaMinuts": long_break,
+            "ciclesAbansPausaLlarga": cycles,
+        }
+        self.data["configuracioPomodoro"] = self.pomodoro_config
+        self.pomodoro = PomodoroTimer(work, short_break, long_break, cycles)
+        atomic_save(self.data, self.path)
+        self._refresh_pomodoro()
+
+    def start_pomodoro(self) -> None:
+        if self.pomodoro.phase != "idle":
+            return
+        day = self.today_journey()
+        if not day or day["estat"] != "en_curs":
+            messagebox.showinfo("RegHor", self.tr("pomodoro_need_task"), parent=self.root)
+            return
+        active = self.active_task()
+        if active is None:
+            template = self.pomodoro_task_template
+            description = None
+            if template:
+                if template.get("usuariId") != self.current_user_id:
+                    self.current_user_id = template["usuariId"]
+                    self.refresh()
+                description = template.get("descripcio", "")
+            active = self.start_task_entry(
+                template.get("tipusTascaId") if template else None,
+                description,
+            )
+        if not active:
+            messagebox.showinfo("RegHor", self.tr("pomodoro_need_task"), parent=self.root)
+            return
+        self.pomodoro_task_id = active["id"]
+        self.pomodoro_task_template = {
+            "usuariId": active["usuariId"],
+            "tipusTascaId": active["tipusTascaId"],
+            "descripcio": active["descripcio"],
+        }
+        self.pomodoro.start()
+        self._refresh_pomodoro()
+
+    def toggle_pomodoro_pause(self) -> None:
+        if self.pomodoro.phase == "idle":
+            return
+        was_paused = self.pomodoro.paused
+        if self.pomodoro.phase == "work" and not was_paused:
+            self._close_pomodoro_task()
+        elif self.pomodoro.phase == "work" and was_paused:
+            if self.active_task():
+                messagebox.showinfo("RegHor", self.tr("task_active"), parent=self.root)
+                return
+            if self.pomodoro_task_template:
+                if self.pomodoro_task_template["usuariId"] != self.current_user_id:
+                    self.current_user_id = self.pomodoro_task_template["usuariId"]
+                    self.refresh()
+                active = self.start_task_entry(
+                    self.pomodoro_task_template["tipusTascaId"],
+                    self.pomodoro_task_template["descripcio"],
+                )
+                self.pomodoro_task_id = active["id"]
+        self.pomodoro.toggle_pause()
+        self._refresh_pomodoro()
+
+    def reset_pomodoro(self) -> None:
+        if self.pomodoro.phase == "work" and not self.pomodoro.paused:
+            self._close_pomodoro_task()
+        self.pomodoro.reset()
+        self.pomodoro_task_id = None
+        self._refresh_pomodoro()
+
+    def _close_pomodoro_task(self) -> None:
+        if not self.pomodoro_task_id:
+            return
+        task = next(
+            (item for item in self.data["tasques"] if item["id"] == self.pomodoro_task_id),
+            None,
+        )
+        if task and not task.get("horaFi"):
+            task["horaFi"] = current_time()
+            task["duradaMinuts"] = self.duration(task["horaInici"], task["horaFi"])
+            atomic_save(self.data, self.path)
+        self.pomodoro_task_id = None
+        self.refresh()
+
+    def _refresh_pomodoro(self) -> None:
+        if not hasattr(self, "pomodoro_status"):
+            return
+        timer = self.pomodoro
+        if timer.phase == "idle":
+            status = self.tr("pomodoro_idle")
+            remaining = timer.work_minutes * 60
+            total = remaining
+        else:
+            phase_keys = {
+                "work": "pomodoro_work",
+                "short_break": "pomodoro_short_break",
+                "long_break": "pomodoro_long_break",
+            }
+            status = self.tr(phase_keys[timer.phase])
+            if timer.paused:
+                status += f" · {self.tr('pomodoro_pause')}"
+            remaining = timer.remaining
+            total = {
+                "work": timer.work_minutes * 60,
+                "short_break": timer.short_break_minutes * 60,
+                "long_break": timer.long_break_minutes * 60,
+            }[timer.phase]
+        self.pomodoro_status.configure(
+            text=f"{status}  {remaining // 60:02d}:{remaining % 60:02d}  "
+            f"·  {timer.completed_cycles}/{timer.cycles_before_long_break}"
+        )
+        progress = 0 if not total else (total - remaining) / total * 100
+        self.pomodoro_progress.configure(value=progress)
+        self.pomodoro_start_button.configure(text=self.tr("pomodoro_start"))
+        self.pomodoro_pause_button.configure(
+            text=self.tr("pomodoro_resume" if timer.paused else "pomodoro_pause")
+        )
+        self.pomodoro_start_button.state(
+            ["!disabled"] if timer.phase == "idle" else ["disabled"]
+        )
+        self.pomodoro_pause_button.state(
+            ["disabled"] if timer.phase == "idle" else ["!disabled"]
+        )
+        self.pomodoro_reset_button.configure(text=self.tr("pomodoro_reset"))
+        self.pomodoro_reset_button.state(
+            ["disabled"] if timer.phase == "idle" else ["!disabled"]
+        )
+        for key, _variable in self.pomodoro_setting_vars:
+            self.pomodoro_setting_vars_map[f"{key}_input"].configure(
+                state="disabled" if timer.phase != "idle" else "normal"
+            )
+
+    def _on_pomodoro_event(self, result: str) -> None:
+        self.root.bell()
+        if result in ("short_break", "long_break"):
+            self._close_pomodoro_task()
+            self._refresh_pomodoro()
+            messagebox.showinfo(
+                "RegHor",
+                self.tr("pomodoro_work_done"),
+                parent=self.root,
+            )
+        elif result == "cycle_complete":
+            self.pomodoro_task_id = None
+            self._refresh_pomodoro()
+            messagebox.showinfo(
+                "RegHor",
+                self.tr("pomodoro_break_done"),
+                parent=self.root,
+            )
 
     def _type_name(self, type_id: str) -> str:
         task_type = next((item for item in self.data["tipusTasques"] if item["id"] == type_id), {})
@@ -1508,6 +1955,22 @@ class RegHorApp:
             self.period_key = keys[index]
         self.refresh_analytics()
 
+    def on_custom_date_change(self, _event=None) -> None:
+        try:
+            start = date.fromisoformat(self.custom_start_var.get().strip())
+            end = date.fromisoformat(self.custom_end_var.get().strip())
+        except ValueError:
+            messagebox.showwarning(
+                "RegHor", self.tr("invalid_dates"), parent=self.root
+            )
+            return
+        if end < start:
+            self.custom_start_var.set(end.isoformat())
+            self.custom_end_var.set(start.isoformat())
+        self.period_key = "custom"
+        self.period_box.current(4)
+        self.refresh_analytics()
+
     def analytics_entries(self) -> list[dict]:
         start, end = self._analytics_range()
         selected_user = self.analytics_user_var.get()
@@ -1684,6 +2147,10 @@ class RegHorApp:
         messagebox.showinfo("RegHor", self.tr("file_saved"), parent=self.root)
 
     def tick(self) -> None:
+        pomodoro_event = self.pomodoro.tick()
+        self._refresh_pomodoro()
+        if pomodoro_event:
+            self._on_pomodoro_event(pomodoro_event)
         now = datetime.now()
         if hasattr(self, "clock_label"):
             self.clock_label.configure(text=now.strftime("%H:%M:%S"))

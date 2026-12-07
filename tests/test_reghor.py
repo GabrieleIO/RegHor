@@ -17,6 +17,7 @@ from reghor import (
     recent_task_groups,
     save_task_type,
     seed_data,
+    PomodoroTimer,
 )
 
 
@@ -163,6 +164,49 @@ class RegHorDataTests(unittest.TestCase):
 
             with self.assertRaises(ValueError):
                 load_data(path)
+
+    def test_pomodoro_pause_and_resume_preserve_remaining_time(self):
+        timer = PomodoroTimer(1, 1, 2, 4)
+        timer.start(now=100)
+        self.assertIsNone(timer.tick(now=130))
+        timer.toggle_pause(now=130)
+        self.assertTrue(timer.paused)
+        self.assertEqual(timer.remaining, 30)
+
+        timer.toggle_pause(now=500)
+        self.assertFalse(timer.paused)
+        self.assertIsNone(timer.tick(now=529))
+        self.assertEqual(timer.tick(now=530), "short_break")
+
+    def test_pomodoro_selects_long_break_after_fourth_focus_block(self):
+        timer = PomodoroTimer(1, 1, 2, 4)
+        now = 0
+        results = []
+        for _ in range(4):
+            timer.start(now=now)
+            now += 60
+            results.append(timer.tick(now=now))
+            now += timer.remaining
+            results.append(timer.tick(now=now))
+
+        self.assertEqual(results, [
+            "short_break", "cycle_complete",
+            "short_break", "cycle_complete",
+            "short_break", "cycle_complete",
+            "long_break", "cycle_complete",
+        ])
+        self.assertEqual(timer.completed_cycles, 0)
+        self.assertEqual(timer.phase, "idle")
+
+    def test_pomodoro_reset_discards_active_cycle(self):
+        timer = PomodoroTimer(25, 5, 15, 4)
+        timer.start(now=10)
+        timer.reset()
+
+        self.assertEqual(timer.phase, "idle")
+        self.assertFalse(timer.paused)
+        self.assertEqual(timer.remaining, 0)
+        self.assertIsNone(timer.tick(now=1000))
 
 
 if __name__ == "__main__":
