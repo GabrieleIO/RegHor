@@ -1,7 +1,7 @@
 {
   "versio": "1.0",
-  "sistemaUltimaModificacio": "linux",
-  "ultimaActualitzacio": "2026-12-06T18:48:42.178860",
+  "sistemaUltimaModificacio": "Linux",
+  "ultimaActualitzacio": "2026-12-07T03:12:33.348730",
   "usuaris": [
     {
       "id": "u-ana",
@@ -59,21 +59,21 @@
     {
       "id": "jd-u-ana-0",
       "usuariId": "u-ana",
-      "data": "2026-12-06",
+      "data": "2026-12-07",
       "horaIniciJornada": "08:45",
-      "horaFiJornada": null,
+      "horaFiJornada": "17:30",
       "pauses": [
         {
           "inici": "13:15",
-          "fi": null
+          "fi": "13:45"
         }
       ],
-      "estat": "en_curs"
+      "estat": "finalitzada"
     },
     {
       "id": "jd-u-ana-1",
       "usuariId": "u-ana",
-      "data": "2026-12-05",
+      "data": "2026-12-06",
       "horaIniciJornada": "09:00",
       "horaFiJornada": "17:30",
       "pauses": [
@@ -87,7 +87,7 @@
     {
       "id": "jd-u-ana-2",
       "usuariId": "u-ana",
-      "data": "2026-12-04",
+      "data": "2026-12-05",
       "horaIniciJornada": "09:00",
       "horaFiJornada": "17:30",
       "pauses": [
@@ -101,7 +101,7 @@
     {
       "id": "jd-u-ana-3",
       "usuariId": "u-ana",
-      "data": "2026-12-03",
+      "data": "2026-12-04",
       "horaIniciJornada": "09:00",
       "horaFiJornada": "17:30",
       "pauses": [
@@ -115,7 +115,7 @@
     {
       "id": "jd-u-ana-4",
       "usuariId": "u-ana",
-      "data": "2026-12-02",
+      "data": "2026-12-03",
       "horaIniciJornada": "09:00",
       "horaFiJornada": "17:30",
       "pauses": [
@@ -129,7 +129,7 @@
     {
       "id": "jd-u-ana-5",
       "usuariId": "u-ana",
-      "data": "2026-12-01",
+      "data": "2026-12-02",
       "horaIniciJornada": "09:00",
       "horaFiJornada": "17:30",
       "pauses": [
@@ -143,7 +143,7 @@
     {
       "id": "jd-u-ana-6",
       "usuariId": "u-ana",
-      "data": "2026-11-30",
+      "data": "2026-12-01",
       "horaIniciJornada": "09:00",
       "horaFiJornada": "17:30",
       "pauses": [
@@ -157,21 +157,21 @@
     {
       "id": "jd-u-pau-0",
       "usuariId": "u-pau",
-      "data": "2026-12-06",
+      "data": "2026-12-07",
       "horaIniciJornada": "08:45",
-      "horaFiJornada": null,
+      "horaFiJornada": "17:30",
       "pauses": [
         {
           "inici": "13:15",
-          "fi": null
+          "fi": "13:45"
         }
       ],
-      "estat": "en_curs"
+      "estat": "finalitzada"
     },
     {
       "id": "jd-u-pau-1",
       "usuariId": "u-pau",
-      "data": "2026-12-05",
+      "data": "2026-12-06",
       "horaIniciJornada": "09:00",
       "horaFiJornada": "17:30",
       "pauses": [
@@ -185,7 +185,7 @@
     {
       "id": "jd-u-pau-2",
       "usuariId": "u-pau",
-      "data": "2026-12-04",
+      "data": "2026-12-05",
       "horaIniciJornada": "09:00",
       "horaFiJornada": "17:30",
       "pauses": [
@@ -199,7 +199,7 @@
     {
       "id": "jd-u-pau-3",
       "usuariId": "u-pau",
-      "data": "2026-12-03",
+      "data": "2026-12-04",
       "horaIniciJornada": "09:00",
       "horaFiJornada": "17:30",
       "pauses": [
@@ -213,7 +213,7 @@
     {
       "id": "jd-u-pau-4",
       "usuariId": "u-pau",
-      "data": "2026-12-02",
+      "data": "2026-12-03",
       "horaIniciJornada": "09:00",
       "horaFiJornada": "17:30",
       "pauses": [
@@ -227,7 +227,7 @@
     {
       "id": "jd-u-pau-5",
       "usuariId": "u-pau",
-      "data": "2026-12-01",
+      "data": "2026-12-02",
       "horaIniciJornada": "09:00",
       "horaFiJornada": "17:30",
       "pauses": [
@@ -241,7 +241,7 @@
     {
       "id": "jd-u-pau-6",
       "usuariId": "u-pau",
-      "data": "2026-11-30",
+      "data": "2026-12-01",
       "horaIniciJornada": "09:00",
       "horaFiJornada": "17:30",
       "pauses": [
@@ -290,7 +290,7 @@
       "jornadaId": "jd-u-ana-0",
       "tipusTascaId": "tt-doc",
       "horaInici": "15:00",
-      "horaFi": null,
+      "horaFi": "16:35",
       "duradaMinuts": 65,
       "descripcio": "Informe i documentació"
     },
@@ -570,7 +570,7 @@
       "jornadaId": "jd-u-pau-0",
       "tipusTascaId": "tt-admin",
       "horaInici": "15:13",
-      "horaFi": null,
+      "horaFi": "16:48",
       "duradaMinuts": 65,
       "descripcio": "Informe i documentació"
     },
