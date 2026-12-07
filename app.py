@@ -29,6 +29,15 @@ from reghor import (
 LANG = {
     "ca": {
         "today": "Avui", "analytics": "Analítica", "settings": "Configuració",
+        "about_title": "Sobre RegHor",
+        "about_intro": "RegHor és una aplicació d'escriptori per registrar la jornada laboral i el temps dedicat a cada tasca.",
+        "about_purpose_title": "Propòsit",
+        "about_purpose": "Ajuda a saber quan treballes, en què inverteixes el temps i com es reparteix la feina. Les dades es desen localment en un fitxer JSON que pots canviar o compartir.",
+        "about_features_title": "Funcions principals",
+        "about_features": "• Jornades: inicia, pausa, reprèn i finalitza la jornada; el temps efectiu descompta les pauses.\n• Tasques: inicia tasques amb categoria i descripció, registra temps manualment i selecciona una tasca d'avui per editar-la, reprendre-la o eliminar-la.\n• Categories: crea, modifica i elimina categories. Les que ja tenen registres s'arxiven per conservar l'historial.\n• Recents: reprèn una combinació de categoria i descripció i consulta el temps total acumulat en totes les jornades.\n• Analítica: consulta totals, percentatges i gràfics per període i per membre de l'equip.\n• Informes: exporta les dades a CSV o crea un informe PDF imprimible.\n• Dades i preferències: importa i fusiona fitxers JSON, tria'n la ubicació, canvia l'idioma o el tema.",
+        "about_guide_title": "Guia ràpida",
+        "about_guide": "1. Tria el teu perfil a la barra superior.\n2. Prem «Iniciar jornada» quan comencis a treballar.\n3. Selecciona una categoria, escriu una descripció opcional i prem «Iniciar tasca». En acabar, prem «Finalitzar tasca».\n4. Fes una pausa amb el botó de pausa i reprèn la jornada quan tornis.\n5. A «Tasques d'avui», selecciona una fila per editar-la, reprendre-la o eliminar-la. «Recents» mostra els temps acumulats.\n6. Obre «Analítica» per filtrar períodes, consultar percentatges i exportar informes. A «Configuració» gestiona categories i el fitxer de dades.",
+        "close": "Tancar",
         "start_day": "Iniciar jornada", "pause": "Pausa", "resume": "Reprendre",
         "finish_day": "Finalitzar jornada", "worked": "Temps treballat",
         "assigned": "Temps imputat", "start_task": "Iniciar tasca",
@@ -66,6 +75,15 @@ LANG = {
     },
     "es": {
         "today": "Hoy", "analytics": "Analítica", "settings": "Configuración",
+        "about_title": "Acerca de RegHor",
+        "about_intro": "RegHor es una aplicación de escritorio para registrar la jornada laboral y el tiempo dedicado a cada tarea.",
+        "about_purpose_title": "Propósito",
+        "about_purpose": "Ayuda a saber cuándo trabajas, en qué inviertes el tiempo y cómo se reparte el trabajo. Los datos se guardan localmente en un archivo JSON que puedes cambiar o compartir.",
+        "about_features_title": "Funciones principales",
+        "about_features": "• Jornadas: inicia, pausa, reanuda y finaliza la jornada; el tiempo efectivo descuenta las pausas.\n• Tareas: inicia tareas con categoría y descripción, registra tiempo manualmente y selecciona una tarea de hoy para editarla, reanudarla o eliminarla.\n• Categorías: crea, modifica y elimina categorías. Las que ya tienen registros se archivan para conservar el historial.\n• Recientes: reanuda una combinación de categoría y descripción y consulta el tiempo total acumulado en todas las jornadas.\n• Analítica: consulta totales, porcentajes y gráficos por periodo y por miembro del equipo.\n• Informes: exporta los datos a CSV o crea un informe PDF imprimible.\n• Datos y preferencias: importa y fusiona archivos JSON, elige su ubicación, cambia el idioma o el tema.",
+        "about_guide_title": "Guía rápida",
+        "about_guide": "1. Elige tu perfil en la barra superior.\n2. Pulsa «Iniciar jornada» cuando empieces a trabajar.\n3. Selecciona una categoría, escribe una descripción opcional y pulsa «Iniciar tarea». Al terminar, pulsa «Finalizar tarea».\n4. Pausa la jornada con el botón de pausa y reanúdala al volver.\n5. En «Tareas de hoy», selecciona una fila para editarla, reanudarla o eliminarla. «Recientes» muestra el tiempo acumulado.\n6. Abre «Analítica» para filtrar periodos, consultar porcentajes y exportar informes. En «Configuración» gestiona categorías y el archivo de datos.",
+        "close": "Cerrar",
         "start_day": "Iniciar jornada", "pause": "Pausa", "resume": "Reanudar",
         "finish_day": "Finalizar jornada", "worked": "Tiempo trabajado",
         "assigned": "Tiempo imputado", "start_task": "Iniciar tarea",
@@ -177,15 +195,25 @@ class RegHorApp:
         self.sidebar = tk.Frame(self.shell, width=205)
         self.sidebar.pack(side="left", fill="y")
         self.sidebar.pack_propagate(False)
-        brand = tk.Frame(self.sidebar, bg="#111827")
-        brand.pack(fill="x", padx=18, pady=(23, 28))
-        tk.Label(
-            brand, text="RegHor V1.10", bg="#111827", fg="white",
-            font=("TkDefaultFont", 15, "bold"), justify="left",
-        ).pack(side="left")
         self.nav_buttons = {}
         self.nav_host = tk.Frame(self.sidebar, bg="#111827")
-        self.nav_host.pack(fill="x", padx=9)
+        self.nav_host.pack(fill="x", padx=9, pady=(22, 0))
+        self.brand_button = tk.Button(
+            self.nav_host,
+            text="  ◆  RegHor V1.10",
+            anchor="w",
+            relief="flat",
+            borderwidth=0,
+            padx=13,
+            pady=13,
+            bg="#283247",
+            fg="white",
+            activebackground="#36445f",
+            activeforeground="white",
+            font=("TkDefaultFont", 11, "bold"),
+            command=self.show_about,
+        )
+        self.brand_button.pack(fill="x", pady=(0, 15))
         for key in ("today", "analytics", "settings"):
             button = tk.Button(
                 self.nav_host, text="", anchor="w", relief="flat", borderwidth=0,
@@ -503,6 +531,89 @@ class RegHorApp:
             )
         if name == "analytics":
             self.refresh_analytics()
+
+    def show_about(self) -> None:
+        dialog = tk.Toplevel(self.root)
+        dialog.title(self.tr("about_title"))
+        dialog.transient(self.root)
+        dialog.geometry("720x640")
+        dialog.minsize(560, 480)
+        dialog.configure(bg=self.palette["window"])
+
+        header = tk.Frame(dialog, bg=self.palette["surface"], padx=22, pady=18)
+        header.pack(fill="x")
+        mark = tk.Label(
+            header,
+            text="RH",
+            bg=self.palette["accent"],
+            fg=self.palette["accent_text"],
+            font=("TkDefaultFont", 12, "bold"),
+            padx=11,
+            pady=8,
+        )
+        mark.pack(side="left")
+        title_block = tk.Frame(header, bg=self.palette["surface"])
+        title_block.pack(side="left", padx=13)
+        tk.Label(
+            title_block,
+            text="RegHor V1.10",
+            bg=self.palette["surface"],
+            fg=self.palette["text"],
+            font=("TkDefaultFont", 17, "bold"),
+        ).pack(anchor="w")
+        tk.Label(
+            title_block,
+            text=self.tr("about_intro"),
+            bg=self.palette["surface"],
+            fg=self.palette["muted"],
+            font=("TkDefaultFont", 9),
+            wraplength=600,
+            justify="left",
+        ).pack(anchor="w", pady=(3, 0))
+
+        content = tk.Frame(dialog, bg=self.palette["window"])
+        content.pack(fill="both", expand=True, padx=20, pady=16)
+        text = tk.Text(
+            content,
+            wrap="word",
+            relief="flat",
+            padx=18,
+            pady=15,
+            bg=self.palette["surface"],
+            fg=self.palette["text"],
+            insertbackground=self.palette["text"],
+            font=("TkDefaultFont", 10),
+            spacing1=2,
+            spacing3=4,
+        )
+        scrollbar = ttk.Scrollbar(content, orient="vertical", command=text.yview)
+        text.configure(yscrollcommand=scrollbar.set)
+        text.pack(side="left", fill="both", expand=True)
+        scrollbar.pack(side="right", fill="y")
+        text.tag_configure(
+            "section",
+            font=("TkDefaultFont", 12, "bold"),
+            foreground=self.palette["accent"],
+            spacing1=10,
+            spacing3=5,
+        )
+        text.tag_configure("body", font=("TkDefaultFont", 10), lmargin1=2, lmargin2=2, spacing3=5)
+
+        sections = (
+            ("about_purpose_title", "about_purpose"),
+            ("about_features_title", "about_features"),
+            ("about_guide_title", "about_guide"),
+        )
+        for heading_key, body_key in sections:
+            text.insert("end", f"{self.tr(heading_key)}\n", "section")
+            text.insert("end", f"{self.tr(body_key)}\n\n", "body")
+        text.configure(state="disabled")
+        ttk.Button(
+            dialog,
+            text=self.tr("close"),
+            style="Accent.TButton",
+            command=dialog.destroy,
+        ).pack(anchor="e", padx=20, pady=(0, 16))
 
     def set_heading(self, name: str) -> None:
         label = self.heading_labels.get(name)
