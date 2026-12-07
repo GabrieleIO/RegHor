@@ -64,6 +64,9 @@ CALENDAR_WEEKDAYS = {
 LANG = {
     "ca": {
         "today": "Avui", "analytics": "Analítica", "settings": "Configuració",
+        "tasks_tab": "Tasques",
+        "pomodoro_tab": "Pomodoro",
+        "backups_tab": "Còpies",
         "about_title": "Sobre RegHor",
         "about_intro": "RegHor V1.11 és una aplicació d'escriptori per registrar la jornada laboral, organitzar tasques i mantenir el focus.",
         "about_purpose_title": "Propòsit",
@@ -187,6 +190,9 @@ LANG = {
     },
     "es": {
         "today": "Hoy", "analytics": "Analítica", "settings": "Configuración",
+        "tasks_tab": "Tareas",
+        "pomodoro_tab": "Pomodoro",
+        "backups_tab": "Copias",
         "about_title": "Acerca de RegHor",
         "about_intro": "RegHor V1.11 es una aplicación de escritorio para registrar la jornada laboral, organizar tareas y mantener la concentración.",
         "about_purpose_title": "Propósito",
@@ -500,14 +506,8 @@ class RegHorApp:
     def _create_scroll_page(self, parent):
         container = tk.Frame(parent)
         canvas = tk.Canvas(container, borderwidth=0, highlightthickness=0)
-        scrollbar = ttk.Scrollbar(container, orient="vertical", command=canvas.yview)
         content = tk.Frame(canvas)
         window_id = canvas.create_window((0, 0), window=content, anchor="nw")
-        canvas.configure(
-            yscrollcommand=lambda first, last: self._update_scrollbar(
-                scrollbar, first, last, "pack", side="right", fill="y"
-            )
-        )
         canvas.pack(side="left", fill="both", expand=True)
 
         def update_scroll_region(_event=None) -> None:
@@ -531,27 +531,23 @@ class RegHorApp:
         canvas.bind("<Leave>", lambda _event: self._unbind_mousewheel())
         return container, content, canvas
 
-    def _sync_scrollbar(
-        self, scrollbar, first: str, last: str, geometry: str, **options
-    ) -> None:
-        needed = float(first) > 0 or float(last) < 1
-        mapped = scrollbar.winfo_ismapped()
-        if needed and not mapped:
-            if geometry == "pack":
-                scrollbar.pack(**options)
-            else:
-                scrollbar.grid(**options)
-        elif not needed and mapped:
-            if geometry == "pack":
-                scrollbar.pack_forget()
-            else:
-                scrollbar.grid_remove()
+    def _bind_widget_scrolling(self, widget) -> None:
+        for sequence in ("<MouseWheel>", "<Button-4>", "<Button-5>"):
+            widget.bind(
+                sequence,
+                lambda event, target=widget: self._scroll_widget(target, event),
+            )
 
-    def _update_scrollbar(
-        self, scrollbar, first: str, last: str, geometry: str, **options
-    ) -> None:
-        scrollbar.set(first, last)
-        self._sync_scrollbar(scrollbar, first, last, geometry, **options)
+    @staticmethod
+    def _scroll_widget(widget, event):
+        if getattr(event, "num", None) == 4:
+            amount = -1
+        elif getattr(event, "num", None) == 5:
+            amount = 1
+        else:
+            amount = -1 if event.delta > 0 else 1
+        widget.yview_scroll(amount, "units")
+        return "break"
 
     def _bind_mousewheel(self, canvas) -> None:
         self.root.bind_all(
@@ -686,12 +682,7 @@ class RegHorApp:
             selectmode="browse",
         )
         self.task_tree.pack(side="left", fill="both", expand=True)
-        scrollbar = ttk.Scrollbar(tree_frame, orient="vertical", command=self.task_tree.yview)
-        self.task_tree.configure(
-            yscrollcommand=lambda first, last: self._update_scrollbar(
-                scrollbar, first, last, "pack", side="right", fill="y"
-            )
-        )
+        self._bind_widget_scrolling(self.task_tree)
         self.task_tree.bind("<ButtonRelease-1>", self._on_task_tree_click)
         self.task_tree.bind("<Double-1>", lambda _event: self.edit_selected_task())
         self.task_controls = tk.Frame(tasks_card)
@@ -829,14 +820,25 @@ class RegHorApp:
     def _build_settings_page(self) -> None:
         page = self.page_contents["settings"]
         self._page_heading(page, "settings")
-        self.settings_tab = tk.Frame(page)
-        self.settings_tab.pack(fill="both", expand=True, padx=25, pady=(0, 12))
-        self.settings_grid = tk.Frame(self.settings_tab)
-        self.settings_grid.pack(fill="both", expand=True)
-        self.settings_grid.grid_columnconfigure(0, weight=1)
-        self.settings_grid.grid_columnconfigure(1, weight=1)
-        employees = self._card(self.settings_grid)
-        employees.grid(row=0, column=0, sticky="nsew", padx=(0, 6), pady=(0, 12))
+        self.settings_notebook = ttk.Notebook(page)
+        self.settings_notebook.pack(fill="both", expand=True, padx=25, pady=(0, 12))
+        self.settings_tab_keys = (
+            "settings", "tasks_tab", "environment",
+            "pomodoro_tab", "backups_tab", "restore_tab",
+        )
+        self.settings_tabs = {}
+        for key in self.settings_tab_keys:
+            tab = tk.Frame(self.settings_notebook)
+            self.settings_tabs[key] = tab
+            self.settings_notebook.add(tab, text=self.tr(key))
+        self.settings_tab = self.settings_tabs["settings"]
+        self._last_settings_tab = 0
+        self._restoring_settings_tab = False
+        self.settings_notebook.bind(
+            "<<NotebookTabChanged>>", self._on_settings_tab_changed
+        )
+        employees = self._card(self.settings_tabs["settings"])
+        employees.pack(fill="both", expand=True, padx=12, pady=12)
         self._section_heading(employees, "employees")
         employee_content = tk.Frame(employees)
         employee_content.pack(fill="x", padx=12, pady=(0, 12))
@@ -850,15 +852,7 @@ class RegHorApp:
             selectmode="browse",
         )
         self.employee_tree.grid(row=0, column=0, sticky="nsew")
-        employee_scroll = ttk.Scrollbar(
-            employee_content, orient="vertical", command=self.employee_tree.yview
-        )
-        self.employee_tree.configure(
-            yscrollcommand=lambda first, last: self._update_scrollbar(
-                employee_scroll, first, last, "grid",
-                row=0, column=1, sticky="ns",
-            )
-        )
+        self._bind_widget_scrolling(self.employee_tree)
         self.employee_tree.bind("<<TreeviewSelect>>", self.refresh_employee_summary)
         self.employee_tree.bind("<Double-1>", lambda _event: self.edit_employee())
         employee_detail = tk.Frame(employee_content)
@@ -899,8 +893,8 @@ class RegHorApp:
             row=1, column=0, columnspan=4, sticky="w", pady=(8, 0)
         )
 
-        categories = self._card(self.settings_grid)
-        categories.grid(row=0, column=1, sticky="nsew", padx=(6, 0), pady=(0, 12))
+        categories = self._card(self.settings_tabs["tasks_tab"])
+        categories.pack(fill="both", expand=True, padx=12, pady=12)
         self._section_heading(categories, "categories")
         category_content = tk.Frame(categories)
         category_content.pack(fill="x", padx=12, pady=(0, 12))
@@ -913,15 +907,7 @@ class RegHorApp:
             selectmode="browse",
         )
         self.category_tree.grid(row=0, column=0, sticky="nsew")
-        category_scroll = ttk.Scrollbar(
-            category_content, orient="vertical", command=self.category_tree.yview
-        )
-        self.category_tree.configure(
-            yscrollcommand=lambda first, last: self._update_scrollbar(
-                category_scroll, first, last, "grid",
-                row=0, column=1, sticky="ns",
-            )
-        )
+        self._bind_widget_scrolling(self.category_tree)
         self.category_tree.bind("<Double-1>", lambda _event: self.edit_category())
         self.category_controls = tk.Frame(category_content)
         self.category_controls.grid(row=0, column=2, sticky="ns", padx=(10, 0))
@@ -939,8 +925,8 @@ class RegHorApp:
         )
         self.delete_category_button.pack(fill="x", pady=5)
 
-        card = self._card(self.settings_grid)
-        card.grid(row=1, column=0, sticky="nsew", padx=(0, 6), pady=(0, 12))
+        card = self._card(self.settings_tabs["environment"])
+        card.pack(fill="both", expand=True, padx=12, pady=12)
         self._section_heading(card, "environment")
         self.environment_label = ttk.Label(card, text="")
         self.environment_label.pack(anchor="w", padx=15, pady=(0, 7))
@@ -967,8 +953,8 @@ class RegHorApp:
         self.import_button = ttk.Button(actions, text="", command=self.import_json)
         self.import_button.pack(fill="x", pady=5)
 
-        pomodoro_settings = self._card(self.settings_grid)
-        pomodoro_settings.grid(row=1, column=1, sticky="nsew", padx=(6, 0), pady=(0, 12))
+        pomodoro_settings = self._card(self.settings_tabs["pomodoro_tab"])
+        pomodoro_settings.pack(fill="both", expand=True, padx=12, pady=12)
         self._section_heading(pomodoro_settings, "pomodoro_settings")
         pomodoro_form = tk.Frame(pomodoro_settings)
         pomodoro_form.pack(fill="x", padx=15, pady=(0, 15))
@@ -995,11 +981,11 @@ class RegHorApp:
                 command=self.save_pomodoro_settings,
             ).pack(anchor="w", pady=(4, 0))
             spinbox = field.winfo_children()[-1]
-            spinbox.bind("<FocusOut>", self.save_pomodoro_settings)
             spinbox.bind("<Return>", self.save_pomodoro_settings)
             self.pomodoro_setting_vars_map[f"{key}_input"] = spinbox
 
-        backup_settings = self._card(self.settings_grid)
+        backup_settings = self._card(self.settings_tabs["backups_tab"])
+        backup_settings.pack(fill="both", expand=True, padx=12, pady=12)
         self._section_heading(backup_settings, "backup_settings")
         self.backup_folder_label = ttk.Label(backup_settings, text="", style="Muted.TLabel")
         self.backup_folder_label.pack(anchor="w", padx=15, pady=(0, 8))
@@ -1033,10 +1019,8 @@ class RegHorApp:
             sticky="w", pady=(8, 0),
         )
 
-        restore_settings = self._card(self.settings_grid)
-        restore_settings.grid(
-            row=2, column=1, sticky="nsew", padx=(6, 0), pady=(0, 12)
-        )
+        restore_settings = self._card(self.settings_tabs["restore_tab"])
+        restore_settings.pack(fill="both", expand=True, padx=12, pady=12)
         self._section_heading(restore_settings, "restore_tab")
         self.backups_heading = ttk.Label(
             restore_settings, text="", style="Muted.TLabel"
@@ -1058,14 +1042,7 @@ class RegHorApp:
         self.backup_tree.column("key", width=130, stretch=False)
         self.backup_tree.column("modified", width=165, stretch=True)
         self.backup_tree.pack(side="left", fill="both", expand=True)
-        backup_scroll = ttk.Scrollbar(
-            backup_table, orient="vertical", command=self.backup_tree.yview
-        )
-        self.backup_tree.configure(
-            yscrollcommand=lambda first, last: self._update_scrollbar(
-                backup_scroll, first, last, "pack", side="right", fill="y"
-            )
-        )
+        self._bind_widget_scrolling(self.backup_tree)
         self.backup_tree.bind("<<TreeviewSelect>>", self.on_backup_selection)
         self.backup_tree.bind(
             "<Double-1>", lambda _event: self.restore_selected_backup()
@@ -1084,39 +1061,11 @@ class RegHorApp:
         )
         self.restore_backup_button.pack(side="left", padx=(8, 0))
         self.backup_by_iid = {}
-        self.settings_cards = (
-            employees,
-            categories,
-            card,
-            pomodoro_settings,
-            backup_settings,
-            restore_settings,
+        self.save_backup_settings_button.configure(
+            text=self.tr("save_backup_settings")
         )
-        self.settings_grid.bind("<Configure>", self._layout_settings_cards, add="+")
 
-    def _layout_settings_cards(self, event=None) -> None:
-        width = event.width if event is not None else self.settings_grid.winfo_width()
-        if width >= 900:
-            self.settings_grid.grid_columnconfigure(1, weight=1)
-            positions = (
-                (0, 0), (0, 1), (1, 0), (1, 1), (2, 0), (2, 1)
-            )
-        else:
-            self.settings_grid.grid_columnconfigure(1, weight=0)
-            positions = (
-                (0, 0), (1, 0), (2, 0), (3, 0), (4, 0), (5, 0)
-            )
-        for card, (row, column) in zip(self.settings_cards, positions):
-            card.grid_configure(
-                row=row,
-                column=column,
-                columnspan=1,
-                padx=(0, 6) if column == 0 and width >= 900 else (
-                    (6, 0) if column == 1 else (0, 0)
-                ),
-            )
-
-    def save_backup_settings(self) -> None:
+    def save_backup_settings(self, show_success: bool = True) -> bool:
         try:
             retention = {
                 period: int(variable.get())
@@ -1132,13 +1081,15 @@ class RegHorApp:
             )
             for period, variable in self.backup_retention_vars.items():
                 variable.set(self.backup_retention[period])
-            return
+            return False
         self.backup_retention = retention
         self.data["preferencies"]["backupRetention"] = dict(retention)
         self.persist()
-        messagebox.showinfo(
-            "RegHor", self.tr("backup_settings_saved"), parent=self.root
-        )
+        if show_success:
+            messagebox.showinfo(
+                "RegHor", self.tr("backup_settings_saved"), parent=self.root
+            )
+        return True
 
     def _create_periodic_backups(self) -> None:
         try:
@@ -1321,6 +1272,9 @@ class RegHorApp:
         return value
 
     def show_view(self, name: str) -> None:
+        if self.view == "settings" and name != "settings":
+            if not self._validate_settings_tab(self._last_settings_tab):
+                return
         self._unbind_mousewheel()
         self.view = name
         for frame in self.page_frames.values():
@@ -1337,7 +1291,35 @@ class RegHorApp:
         if name == "analytics":
             self.refresh_analytics()
 
+    def _validate_settings_tab(self, index: int) -> bool:
+        key = self.settings_tab_keys[index]
+        if key == "pomodoro_tab":
+            return self.save_pomodoro_settings()
+        if key == "backups_tab":
+            return self.save_backup_settings(show_success=False)
+        return True
+
+    def _on_settings_tab_changed(self, _event=None) -> None:
+        if self._restoring_settings_tab:
+            return
+        selected = self.settings_notebook.index("current")
+        previous = self._last_settings_tab
+        if selected == previous:
+            return
+        if not self._validate_settings_tab(previous):
+            self._restoring_settings_tab = True
+            try:
+                self.settings_notebook.select(previous)
+            finally:
+                self._restoring_settings_tab = False
+            return
+        self._last_settings_tab = selected
+
     def show_about(self) -> None:
+        if self.view == "settings" and not self._validate_settings_tab(
+            self._last_settings_tab
+        ):
+            return
         dialog = tk.Toplevel(self.root)
         dialog.title(self.tr("about_title"))
         dialog.transient(self.root)
@@ -1391,13 +1373,8 @@ class RegHorApp:
             spacing1=2,
             spacing3=4,
         )
-        scrollbar = ttk.Scrollbar(content, orient="vertical", command=text.yview)
-        text.configure(
-            yscrollcommand=lambda first, last: self._update_scrollbar(
-                scrollbar, first, last, "pack", side="right", fill="y"
-            )
-        )
-        text.pack(side="left", fill="both", expand=True)
+        text.pack(fill="both", expand=True)
+        self._bind_widget_scrolling(text)
         text.tag_configure(
             "section",
             font=("TkDefaultFont", 12, "bold"),
@@ -1735,6 +1712,9 @@ class RegHorApp:
 
     def refresh(self) -> None:
         self.language_button.configure(text="ES" if self.language == "ca" else "CA")
+        if hasattr(self, "settings_notebook"):
+            for index, key in enumerate(self.settings_tab_keys):
+                self.settings_notebook.tab(index, text=self.tr(key))
         active_users = [user for user in self.data["usuaris"] if user.get("actiu")]
         profile_names = [user_display_name(user) for user in active_users]
         self.profile_box.configure(
@@ -2398,9 +2378,7 @@ class RegHorApp:
             self.pomodoro_task_id = None
         self.persist()
 
-    def save_pomodoro_settings(self, _event=None) -> None:
-        if self.pomodoro.phase != "idle":
-            return
+    def save_pomodoro_settings(self, _event=None) -> bool:
         config_keys = {
             "work_minutes": "treballMinuts",
             "short_break_minutes": "pausaCurtaMinuts",
@@ -2417,7 +2395,7 @@ class RegHorApp:
             )
             for key, variable in self.pomodoro_setting_vars:
                 variable.set(self.pomodoro_config.get(config_keys[key], 25))
-            return
+            return False
         if any(value < 1 or value > 120 for value in values):
             messagebox.showwarning(
                 "RegHor",
@@ -2426,18 +2404,31 @@ class RegHorApp:
             )
             for key, variable in self.pomodoro_setting_vars:
                 variable.set(self.pomodoro_config.get(config_keys[key], 25))
-            return
+            return False
         work, short_break, long_break, cycles = values
-        self.pomodoro_config = {
+        new_config = {
             "treballMinuts": work,
             "pausaCurtaMinuts": short_break,
             "pausaLlargaMinuts": long_break,
             "ciclesAbansPausaLlarga": cycles,
         }
+        if self.pomodoro.phase != "idle":
+            if new_config == self.pomodoro_config:
+                return True
+            messagebox.showwarning(
+                "RegHor",
+                self.tr("invalid_pomodoro_settings"),
+                parent=self.root,
+            )
+            return False
+        if new_config == self.pomodoro_config:
+            return True
+        self.pomodoro_config = new_config
         self.data["configuracioPomodoro"] = self.pomodoro_config
         self.pomodoro = PomodoroTimer(work, short_break, long_break, cycles)
         atomic_save(self.data, self.path)
         self._refresh_pomodoro()
+        return True
 
     def start_pomodoro(self) -> None:
         if self.pomodoro.phase != "idle":
