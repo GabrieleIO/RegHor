@@ -213,3 +213,19 @@ class DashboardActionTests(unittest.TestCase):
         app.toggle_pomodoro_timer()
 
         self.assertEqual(actions, ["start", "reset"])
+
+    def test_task_date_reuses_or_creates_a_finished_journey(self):
+        app = RegHorApp.__new__(RegHorApp)
+        app.data = {"jornades": []}
+
+        first = app._journey_for_task_date(
+            "user-1", "2026-12-01", "09:00", "10:00"
+        )
+        second = app._journey_for_task_date(
+            "user-1", "2026-12-01", "11:00", "12:00"
+        )
+
+        self.assertIs(first, second)
+        self.assertEqual(len(app.data["jornades"]), 1)
+        self.assertEqual(first["estat"], "finalitzada")
+        self.assertEqual(first["data"], "2026-12-01")

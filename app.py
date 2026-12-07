@@ -764,7 +764,10 @@ class RegHorApp:
             text="▦",
             width=2,
             command=lambda: self._show_date_picker(
-                self.custom_start_var, self.start_calendar_button
+                self.custom_start_var,
+                self.start_calendar_button,
+                self.on_custom_date_change,
+                "start_date",
             ),
         )
         self.start_calendar_button.pack(side="left", padx=(0, 6), pady=10)
@@ -777,7 +780,10 @@ class RegHorApp:
             text="▦",
             width=2,
             command=lambda: self._show_date_picker(
-                self.custom_end_var, self.end_calendar_button
+                self.custom_end_var,
+                self.end_calendar_button,
+                self.on_custom_date_change,
+                "end_date",
             ),
         )
         self.end_calendar_button.pack(side="left", padx=(0, 6), pady=10)
@@ -823,14 +829,10 @@ class RegHorApp:
     def _build_settings_page(self) -> None:
         page = self.page_contents["settings"]
         self._page_heading(page, "settings")
-        self.settings_notebook = ttk.Notebook(page)
-        self.settings_notebook.pack(fill="both", expand=True, padx=25, pady=(0, 12))
-        self.settings_tab = tk.Frame(self.settings_notebook)
-        self.restore_tab = tk.Frame(self.settings_notebook)
-        self.settings_notebook.add(self.settings_tab, text="")
-        self.settings_notebook.add(self.restore_tab, text="")
+        self.settings_tab = tk.Frame(page)
+        self.settings_tab.pack(fill="both", expand=True, padx=25, pady=(0, 12))
         self.settings_grid = tk.Frame(self.settings_tab)
-        self.settings_grid.pack(fill="both", expand=True, pady=(0, 12))
+        self.settings_grid.pack(fill="both", expand=True)
         self.settings_grid.grid_columnconfigure(0, weight=1)
         self.settings_grid.grid_columnconfigure(1, weight=1)
         employees = self._card(self.settings_grid)
@@ -1027,31 +1029,34 @@ class RegHorApp:
             retention_form, text="", command=self.save_backup_settings
         )
         self.save_backup_settings_button.grid(
-            row=0, column=len(retention_labels), sticky="s", padx=(0, 2)
+            row=1, column=0, columnspan=len(retention_labels) + 1,
+            sticky="w", pady=(8, 0),
         )
 
+        restore_settings = self._card(self.settings_grid)
+        restore_settings.grid(
+            row=2, column=1, sticky="nsew", padx=(6, 0), pady=(0, 12)
+        )
+        self._section_heading(restore_settings, "restore_tab")
         self.backups_heading = ttk.Label(
-            self.restore_tab, text="", style="CardTitle.TLabel"
+            restore_settings, text="", style="Muted.TLabel"
         )
         self.backups_heading.pack(anchor="w", padx=15, pady=(14, 8))
-        self.restore_folder_label = ttk.Label(
-            self.restore_tab, text="", style="Muted.TLabel", wraplength=850
-        )
-        self.restore_folder_label.pack(anchor="w", padx=15, pady=(0, 8))
-        backup_table = tk.Frame(self.restore_tab)
+        backup_table = tk.Frame(restore_settings)
         backup_table.pack(fill="both", expand=True, padx=15, pady=(0, 10))
         self.backup_tree = ttk.Treeview(
             backup_table,
             columns=("period", "key", "modified"),
             show="headings",
             selectmode="browse",
+            height=7,
         )
         self.backup_tree.heading("period", text="")
         self.backup_tree.heading("key", text="")
         self.backup_tree.heading("modified", text="")
-        self.backup_tree.column("period", width=140, stretch=False)
-        self.backup_tree.column("key", width=180, stretch=False)
-        self.backup_tree.column("modified", width=180, stretch=False)
+        self.backup_tree.column("period", width=110, stretch=False)
+        self.backup_tree.column("key", width=130, stretch=False)
+        self.backup_tree.column("modified", width=165, stretch=True)
         self.backup_tree.pack(side="left", fill="both", expand=True)
         backup_scroll = ttk.Scrollbar(
             backup_table, orient="vertical", command=self.backup_tree.yview
@@ -1065,7 +1070,7 @@ class RegHorApp:
         self.backup_tree.bind(
             "<Double-1>", lambda _event: self.restore_selected_backup()
         )
-        backup_actions = tk.Frame(self.restore_tab)
+        backup_actions = tk.Frame(restore_settings)
         backup_actions.pack(fill="x", padx=15, pady=(0, 15))
         self.refresh_backups_button = ttk.Button(
             backup_actions, text="", command=self.refresh_backup_list
@@ -1085,6 +1090,7 @@ class RegHorApp:
             card,
             pomodoro_settings,
             backup_settings,
+            restore_settings,
         )
         self.settings_grid.bind("<Configure>", self._layout_settings_cards, add="+")
 
@@ -1092,15 +1098,19 @@ class RegHorApp:
         width = event.width if event is not None else self.settings_grid.winfo_width()
         if width >= 900:
             self.settings_grid.grid_columnconfigure(1, weight=1)
-            positions = ((0, 0), (0, 1), (1, 0), (1, 1), (2, 0))
+            positions = (
+                (0, 0), (0, 1), (1, 0), (1, 1), (2, 0), (2, 1)
+            )
         else:
             self.settings_grid.grid_columnconfigure(1, weight=0)
-            positions = ((0, 0), (1, 0), (2, 0), (3, 0), (4, 0))
+            positions = (
+                (0, 0), (1, 0), (2, 0), (3, 0), (4, 0), (5, 0)
+            )
         for card, (row, column) in zip(self.settings_cards, positions):
             card.grid_configure(
                 row=row,
                 column=column,
-                columnspan=2 if width >= 900 and card is self.settings_cards[-1] else 1,
+                columnspan=1,
                 padx=(0, 6) if column == 0 and width >= 900 else (
                     (6, 0) if column == 1 else (0, 0)
                 ),
@@ -1152,9 +1162,6 @@ class RegHorApp:
         self.backup_tree.heading("key", text=self.tr("backup_date"))
         self.backup_tree.heading("modified", text=self.tr("backup_modified"))
         self.backup_folder_label.configure(
-            text=f"{self.tr('backup_folder')}: {self.path.parent / 'Backups'}"
-        )
-        self.restore_folder_label.configure(
             text=f"{self.tr('backup_folder')}: {self.path.parent / 'Backups'}"
         )
         for index, backup in enumerate(list_backups(self.path)):
@@ -1778,8 +1785,6 @@ class RegHorApp:
             text=f"{self.tr('environment')}: {self.environment_name()}"
         )
         self.theme_button.configure(text=self.tr("light" if self.dark else "dark"))
-        self.settings_notebook.tab(self.settings_tab, text=self.tr("settings"))
-        self.settings_notebook.tab(self.restore_tab, text=self.tr("restore_tab"))
         self.date_time_format_label.configure(text=self.tr("date_time_format"))
         format_keys = ("english", "european", "iso")
         self.date_time_format_box.configure(
@@ -2637,9 +2642,6 @@ class RegHorApp:
         self.toggle_task()
 
     def open_manual_task(self) -> None:
-        if not self.today_journey():
-            messagebox.showinfo("RegHor", self.tr("start_first"), parent=self.root)
-            return
         self.open_task_editor()
 
     def edit_selected_task(self) -> None:
@@ -2658,6 +2660,15 @@ class RegHorApp:
         type_names = [self._type_name(item["id"]) for item in self.data["tipusTasques"]]
         type_var = tk.StringVar(value=self._type_name(task["tipusTascaId"]) if task else type_names[0])
         desc_var = tk.StringVar(value=task.get("descripcio", "") if task else "")
+        journeys = {item["id"]: item for item in self.data["jornades"]}
+        task_journey = journeys.get(task.get("jornadaId")) if task else None
+        task_date = (
+            task_journey.get("data", date.today().isoformat())
+            if task_journey else date.today().isoformat()
+        )
+        date_var = tk.StringVar(
+            value=format_date(task_date, self.date_time_format)
+        )
         start_var = tk.StringVar(value=task.get("horaInici", "09:00") if task else "09:00")
         if task:
             start_var.set(format_time(task.get("horaInici", "09:00"), self.date_time_format))
@@ -2671,18 +2682,53 @@ class RegHorApp:
             end_var = tk.StringVar(
                 value=format_time("10:00", self.date_time_format)
             )
-        labels = (("type", type_var), ("description_label", desc_var), ("start", start_var), ("end", end_var))
+        labels = (
+            ("type", type_var),
+            ("description_label", desc_var),
+            ("date", date_var),
+            ("start", start_var),
+            ("end", end_var),
+        )
         for row, (key, variable) in enumerate(labels):
             ttk.Label(frame, text=self.tr(key)).grid(row=row, column=0, sticky="w", padx=(0, 12), pady=6)
             if key == "type":
                 widget = ttk.Combobox(frame, textvariable=variable, values=type_names, state="readonly", width=34)
+            elif key == "date":
+                date_controls = ttk.Frame(frame)
+                date_controls.grid(row=row, column=1, sticky="w", pady=6)
+                widget = ttk.Entry(
+                    date_controls, textvariable=variable, width=29
+                )
+                widget.pack(side="left")
+                date_calendar_button = ttk.Button(
+                    date_controls,
+                    text="▦",
+                    width=2,
+                    command=lambda: self._show_date_picker(
+                        date_var,
+                        date_calendar_button,
+                        title_key="date",
+                        parent=dialog,
+                    ),
+                )
+                date_calendar_button.pack(side="left", padx=(5, 0))
             else:
                 widget = ttk.Entry(frame, textvariable=variable, width=37)
-            widget.grid(row=row, column=1, sticky="ew", pady=6)
+            if key != "date":
+                widget.grid(row=row, column=1, sticky="ew", pady=6)
         buttons = ttk.Frame(frame)
         buttons.grid(row=len(labels), column=0, columnspan=2, sticky="e", pady=(12, 0))
 
         def save_task() -> None:
+            try:
+                selected_date = parse_date(
+                    date_var.get().strip(), self.date_time_format
+                )
+            except ValueError:
+                messagebox.showerror(
+                    "RegHor", self.tr("invalid_dates"), parent=dialog
+                )
+                return
             try:
                 start_time = parse_time(start_var.get(), self.date_time_format)
                 end_time = parse_time(end_var.get(), self.date_time_format)
@@ -2695,12 +2741,20 @@ class RegHorApp:
                 (item for item in self.data["tipusTasques"] if self._type_name(item["id"]) == type_var.get()),
                 self.data["tipusTasques"][0],
             )
+            user_id = task.get("usuariId", self.current_user_id) if task else self.current_user_id
+            day = self._journey_for_task_date(
+                user_id,
+                selected_date.isoformat(),
+                start_time,
+                end_time,
+            )
             if task:
                 for pause in task.get("pauses", []):
                     if not pause.get("fi"):
                         pause["fi"] = end_time
                 task.update(
                     {
+                        "jornadaId": day["id"],
                         "tipusTascaId": selected_type["id"],
                         "descripcio": desc_var.get().strip(),
                         "horaInici": start_time,
@@ -2713,11 +2767,10 @@ class RegHorApp:
                     else minutes_between(start_time, end_time)
                 )
             else:
-                day = self.today_journey()
                 self.data["tasques"].append(
                     {
                         "id": new_id("task"),
-                        "usuariId": self.current_user_id,
+                        "usuariId": user_id,
                         "jornadaId": day["id"],
                         "tipusTascaId": selected_type["id"],
                         "horaInici": start_time,
@@ -2734,6 +2787,30 @@ class RegHorApp:
         ttk.Button(buttons, text=self.tr("save"), style="Accent.TButton", command=save_task).pack(side="right", padx=4)
         dialog.wait_visibility()
         dialog.focus_set()
+
+    def _journey_for_task_date(
+        self, user_id: str, task_date: str, start_time: str, end_time: str
+    ) -> dict:
+        existing = next(
+            (
+                item for item in self.data["jornades"]
+                if item["usuariId"] == user_id and item["data"] == task_date
+            ),
+            None,
+        )
+        if existing:
+            return existing
+        journey = {
+            "id": new_id("jd"),
+            "usuariId": user_id,
+            "data": task_date,
+            "horaIniciJornada": start_time,
+            "horaFiJornada": end_time,
+            "pauses": [],
+            "estat": "finalitzada",
+        }
+        self.data["jornades"].append(journey)
+        return journey
 
     def refresh_employees(self) -> None:
         if not hasattr(self, "employee_tree"):
@@ -3314,18 +3391,31 @@ class RegHorApp:
         self.period_box.current(7)
         self.refresh_analytics()
 
-    def _show_date_picker(self, variable: tk.StringVar, anchor) -> None:
+    def _show_date_picker(
+        self,
+        variable: tk.StringVar,
+        anchor,
+        after_select=None,
+        title_key: str | None = None,
+        parent=None,
+    ) -> None:
         try:
             selected = parse_date(variable.get(), self.date_time_format)
         except (TypeError, ValueError):
             selected = date.today()
-        window = tk.Toplevel(self.root)
+        parent = parent or self.root
+        window = tk.Toplevel(parent)
         window.title(
-            self.tr("start_date")
-            if variable is self.custom_start_var
-            else self.tr("end_date")
+            self.tr(
+                title_key
+                or (
+                    "start_date" if variable is self.custom_start_var
+                    else "end_date" if variable is self.custom_end_var
+                    else "date"
+                )
+            )
         )
-        window.transient(self.root)
+        window.transient(parent)
         window.resizable(False, False)
         container = ttk.Frame(window, padding=10)
         container.pack(fill="both", expand=True)
@@ -3363,7 +3453,8 @@ class RegHorApp:
             chosen = date(month_state["year"], month_state["month"], day)
             variable.set(format_date(chosen.isoformat(), self.date_time_format))
             window.destroy()
-            self.on_custom_date_change()
+            if after_select:
+                after_select()
 
         def render_month() -> None:
             month_label.configure(
