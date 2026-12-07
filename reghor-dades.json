@@ -1,0 +1,818 @@
+{
+  "versio": "1.0",
+  "sistemaUltimaModificacio": "linux",
+  "ultimaActualitzacio": "2026-12-06T18:48:42.178860",
+  "usuaris": [
+    {
+      "id": "u-ana",
+      "nom": "Ana Martí",
+      "rol": "admin",
+      "colorAvatar": "#7c3aed",
+      "actiu": true
+    },
+    {
+      "id": "u-pau",
+      "nom": "Pau Soler",
+      "rol": "usuari",
+      "colorAvatar": "#0ea5a4",
+      "actiu": true
+    }
+  ],
+  "tipusTasques": [
+    {
+      "id": "tt-desenvol",
+      "nomCa": "Desenvolupament",
+      "nomEs": "Desarrollo",
+      "color": "#6c5ce7",
+      "actiu": true
+    },
+    {
+      "id": "tt-reunio",
+      "nomCa": "Reunions",
+      "nomEs": "Reuniones",
+      "color": "#ec4899",
+      "actiu": true
+    },
+    {
+      "id": "tt-suport",
+      "nomCa": "Suport",
+      "nomEs": "Soporte",
+      "color": "#f59e0b",
+      "actiu": true
+    },
+    {
+      "id": "tt-doc",
+      "nomCa": "Documentació",
+      "nomEs": "Documentación",
+      "color": "#22c55e",
+      "actiu": true
+    },
+    {
+      "id": "tt-admin",
+      "nomCa": "Administració",
+      "nomEs": "Administración",
+      "color": "#64748b",
+      "actiu": true
+    }
+  ],
+  "jornades": [
+    {
+      "id": "jd-u-ana-0",
+      "usuariId": "u-ana",
+      "data": "2026-12-06",
+      "horaIniciJornada": "08:45",
+      "horaFiJornada": null,
+      "pauses": [
+        {
+          "inici": "13:15",
+          "fi": null
+        }
+      ],
+      "estat": "en_curs"
+    },
+    {
+      "id": "jd-u-ana-1",
+      "usuariId": "u-ana",
+      "data": "2026-12-05",
+      "horaIniciJornada": "09:00",
+      "horaFiJornada": "17:30",
+      "pauses": [
+        {
+          "inici": "13:15",
+          "fi": "13:45"
+        }
+      ],
+      "estat": "finalitzada"
+    },
+    {
+      "id": "jd-u-ana-2",
+      "usuariId": "u-ana",
+      "data": "2026-12-04",
+      "horaIniciJornada": "09:00",
+      "horaFiJornada": "17:30",
+      "pauses": [
+        {
+          "inici": "13:15",
+          "fi": "13:45"
+        }
+      ],
+      "estat": "finalitzada"
+    },
+    {
+      "id": "jd-u-ana-3",
+      "usuariId": "u-ana",
+      "data": "2026-12-03",
+      "horaIniciJornada": "09:00",
+      "horaFiJornada": "17:30",
+      "pauses": [
+        {
+          "inici": "13:15",
+          "fi": "13:45"
+        }
+      ],
+      "estat": "finalitzada"
+    },
+    {
+      "id": "jd-u-ana-4",
+      "usuariId": "u-ana",
+      "data": "2026-12-02",
+      "horaIniciJornada": "09:00",
+      "horaFiJornada": "17:30",
+      "pauses": [
+        {
+          "inici": "13:15",
+          "fi": "13:45"
+        }
+      ],
+      "estat": "finalitzada"
+    },
+    {
+      "id": "jd-u-ana-5",
+      "usuariId": "u-ana",
+      "data": "2026-12-01",
+      "horaIniciJornada": "09:00",
+      "horaFiJornada": "17:30",
+      "pauses": [
+        {
+          "inici": "13:15",
+          "fi": "13:45"
+        }
+      ],
+      "estat": "finalitzada"
+    },
+    {
+      "id": "jd-u-ana-6",
+      "usuariId": "u-ana",
+      "data": "2026-11-30",
+      "horaIniciJornada": "09:00",
+      "horaFiJornada": "17:30",
+      "pauses": [
+        {
+          "inici": "13:15",
+          "fi": "13:45"
+        }
+      ],
+      "estat": "finalitzada"
+    },
+    {
+      "id": "jd-u-pau-0",
+      "usuariId": "u-pau",
+      "data": "2026-12-06",
+      "horaIniciJornada": "08:45",
+      "horaFiJornada": null,
+      "pauses": [
+        {
+          "inici": "13:15",
+          "fi": null
+        }
+      ],
+      "estat": "en_curs"
+    },
+    {
+      "id": "jd-u-pau-1",
+      "usuariId": "u-pau",
+      "data": "2026-12-05",
+      "horaIniciJornada": "09:00",
+      "horaFiJornada": "17:30",
+      "pauses": [
+        {
+          "inici": "13:15",
+          "fi": "13:45"
+        }
+      ],
+      "estat": "finalitzada"
+    },
+    {
+      "id": "jd-u-pau-2",
+      "usuariId": "u-pau",
+      "data": "2026-12-04",
+      "horaIniciJornada": "09:00",
+      "horaFiJornada": "17:30",
+      "pauses": [
+        {
+          "inici": "13:15",
+          "fi": "13:45"
+        }
+      ],
+      "estat": "finalitzada"
+    },
+    {
+      "id": "jd-u-pau-3",
+      "usuariId": "u-pau",
+      "data": "2026-12-03",
+      "horaIniciJornada": "09:00",
+      "horaFiJornada": "17:30",
+      "pauses": [
+        {
+          "inici": "13:15",
+          "fi": "13:45"
+        }
+      ],
+      "estat": "finalitzada"
+    },
+    {
+      "id": "jd-u-pau-4",
+      "usuariId": "u-pau",
+      "data": "2026-12-02",
+      "horaIniciJornada": "09:00",
+      "horaFiJornada": "17:30",
+      "pauses": [
+        {
+          "inici": "13:15",
+          "fi": "13:45"
+        }
+      ],
+      "estat": "finalitzada"
+    },
+    {
+      "id": "jd-u-pau-5",
+      "usuariId": "u-pau",
+      "data": "2026-12-01",
+      "horaIniciJornada": "09:00",
+      "horaFiJornada": "17:30",
+      "pauses": [
+        {
+          "inici": "13:15",
+          "fi": "13:45"
+        }
+      ],
+      "estat": "finalitzada"
+    },
+    {
+      "id": "jd-u-pau-6",
+      "usuariId": "u-pau",
+      "data": "2026-11-30",
+      "horaIniciJornada": "09:00",
+      "horaFiJornada": "17:30",
+      "pauses": [
+        {
+          "inici": "13:15",
+          "fi": "13:45"
+        }
+      ],
+      "estat": "finalitzada"
+    }
+  ],
+  "tasques": [
+    {
+      "id": "task-u-ana-0-0",
+      "usuariId": "u-ana",
+      "jornadaId": "jd-u-ana-0",
+      "tipusTascaId": "tt-desenvol",
+      "horaInici": "09:00",
+      "horaFi": "10:35",
+      "duradaMinuts": 65,
+      "descripcio": "Implementació de funcionalitats"
+    },
+    {
+      "id": "task-u-ana-0-1",
+      "usuariId": "u-ana",
+      "jornadaId": "jd-u-ana-0",
+      "tipusTascaId": "tt-reunio",
+      "horaInici": "11:00",
+      "horaFi": "12:35",
+      "duradaMinuts": 80,
+      "descripcio": "Revisió i coordinació"
+    },
+    {
+      "id": "task-u-ana-0-2",
+      "usuariId": "u-ana",
+      "jornadaId": "jd-u-ana-0",
+      "tipusTascaId": "tt-suport",
+      "horaInici": "13:00",
+      "horaFi": "14:35",
+      "duradaMinuts": 95,
+      "descripcio": "Atenció i resolució"
+    },
+    {
+      "id": "task-u-ana-0-3",
+      "usuariId": "u-ana",
+      "jornadaId": "jd-u-ana-0",
+      "tipusTascaId": "tt-doc",
+      "horaInici": "15:00",
+      "horaFi": null,
+      "duradaMinuts": 65,
+      "descripcio": "Informe i documentació"
+    },
+    {
+      "id": "task-u-ana-1-0",
+      "usuariId": "u-ana",
+      "jornadaId": "jd-u-ana-1",
+      "tipusTascaId": "tt-reunio",
+      "horaInici": "09:07",
+      "horaFi": "10:42",
+      "duradaMinuts": 70,
+      "descripcio": "Implementació de funcionalitats"
+    },
+    {
+      "id": "task-u-ana-1-1",
+      "usuariId": "u-ana",
+      "jornadaId": "jd-u-ana-1",
+      "tipusTascaId": "tt-suport",
+      "horaInici": "11:07",
+      "horaFi": "12:42",
+      "duradaMinuts": 85,
+      "descripcio": "Revisió i coordinació"
+    },
+    {
+      "id": "task-u-ana-1-2",
+      "usuariId": "u-ana",
+      "jornadaId": "jd-u-ana-1",
+      "tipusTascaId": "tt-doc",
+      "horaInici": "13:07",
+      "horaFi": "14:42",
+      "duradaMinuts": 100,
+      "descripcio": "Atenció i resolució"
+    },
+    {
+      "id": "task-u-ana-1-3",
+      "usuariId": "u-ana",
+      "jornadaId": "jd-u-ana-1",
+      "tipusTascaId": "tt-admin",
+      "horaInici": "15:07",
+      "horaFi": "16:42",
+      "duradaMinuts": 70,
+      "descripcio": "Informe i documentació"
+    },
+    {
+      "id": "task-u-ana-2-0",
+      "usuariId": "u-ana",
+      "jornadaId": "jd-u-ana-2",
+      "tipusTascaId": "tt-suport",
+      "horaInici": "09:14",
+      "horaFi": "10:49",
+      "duradaMinuts": 75,
+      "descripcio": "Implementació de funcionalitats"
+    },
+    {
+      "id": "task-u-ana-2-1",
+      "usuariId": "u-ana",
+      "jornadaId": "jd-u-ana-2",
+      "tipusTascaId": "tt-doc",
+      "horaInici": "11:14",
+      "horaFi": "12:49",
+      "duradaMinuts": 90,
+      "descripcio": "Revisió i coordinació"
+    },
+    {
+      "id": "task-u-ana-2-2",
+      "usuariId": "u-ana",
+      "jornadaId": "jd-u-ana-2",
+      "tipusTascaId": "tt-admin",
+      "horaInici": "13:14",
+      "horaFi": "14:49",
+      "duradaMinuts": 105,
+      "descripcio": "Atenció i resolució"
+    },
+    {
+      "id": "task-u-ana-2-3",
+      "usuariId": "u-ana",
+      "jornadaId": "jd-u-ana-2",
+      "tipusTascaId": "tt-desenvol",
+      "horaInici": "15:14",
+      "horaFi": "16:49",
+      "duradaMinuts": 75,
+      "descripcio": "Informe i documentació"
+    },
+    {
+      "id": "task-u-ana-3-0",
+      "usuariId": "u-ana",
+      "jornadaId": "jd-u-ana-3",
+      "tipusTascaId": "tt-doc",
+      "horaInici": "09:21",
+      "horaFi": "10:56",
+      "duradaMinuts": 80,
+      "descripcio": "Implementació de funcionalitats"
+    },
+    {
+      "id": "task-u-ana-3-1",
+      "usuariId": "u-ana",
+      "jornadaId": "jd-u-ana-3",
+      "tipusTascaId": "tt-admin",
+      "horaInici": "11:21",
+      "horaFi": "12:56",
+      "duradaMinuts": 95,
+      "descripcio": "Revisió i coordinació"
+    },
+    {
+      "id": "task-u-ana-3-2",
+      "usuariId": "u-ana",
+      "jornadaId": "jd-u-ana-3",
+      "tipusTascaId": "tt-desenvol",
+      "horaInici": "13:21",
+      "horaFi": "14:56",
+      "duradaMinuts": 65,
+      "descripcio": "Atenció i resolució"
+    },
+    {
+      "id": "task-u-ana-3-3",
+      "usuariId": "u-ana",
+      "jornadaId": "jd-u-ana-3",
+      "tipusTascaId": "tt-reunio",
+      "horaInici": "15:21",
+      "horaFi": "16:56",
+      "duradaMinuts": 80,
+      "descripcio": "Informe i documentació"
+    },
+    {
+      "id": "task-u-ana-4-0",
+      "usuariId": "u-ana",
+      "jornadaId": "jd-u-ana-4",
+      "tipusTascaId": "tt-admin",
+      "horaInici": "09:28",
+      "horaFi": "10:03",
+      "duradaMinuts": 85,
+      "descripcio": "Implementació de funcionalitats"
+    },
+    {
+      "id": "task-u-ana-4-1",
+      "usuariId": "u-ana",
+      "jornadaId": "jd-u-ana-4",
+      "tipusTascaId": "tt-desenvol",
+      "horaInici": "11:28",
+      "horaFi": "12:03",
+      "duradaMinuts": 100,
+      "descripcio": "Revisió i coordinació"
+    },
+    {
+      "id": "task-u-ana-4-2",
+      "usuariId": "u-ana",
+      "jornadaId": "jd-u-ana-4",
+      "tipusTascaId": "tt-reunio",
+      "horaInici": "13:28",
+      "horaFi": "14:03",
+      "duradaMinuts": 70,
+      "descripcio": "Atenció i resolució"
+    },
+    {
+      "id": "task-u-ana-4-3",
+      "usuariId": "u-ana",
+      "jornadaId": "jd-u-ana-4",
+      "tipusTascaId": "tt-suport",
+      "horaInici": "15:28",
+      "horaFi": "16:03",
+      "duradaMinuts": 85,
+      "descripcio": "Informe i documentació"
+    },
+    {
+      "id": "task-u-ana-5-0",
+      "usuariId": "u-ana",
+      "jornadaId": "jd-u-ana-5",
+      "tipusTascaId": "tt-desenvol",
+      "horaInici": "09:35",
+      "horaFi": "10:10",
+      "duradaMinuts": 90,
+      "descripcio": "Implementació de funcionalitats"
+    },
+    {
+      "id": "task-u-ana-5-1",
+      "usuariId": "u-ana",
+      "jornadaId": "jd-u-ana-5",
+      "tipusTascaId": "tt-reunio",
+      "horaInici": "11:35",
+      "horaFi": "12:10",
+      "duradaMinuts": 105,
+      "descripcio": "Revisió i coordinació"
+    },
+    {
+      "id": "task-u-ana-5-2",
+      "usuariId": "u-ana",
+      "jornadaId": "jd-u-ana-5",
+      "tipusTascaId": "tt-suport",
+      "horaInici": "13:35",
+      "horaFi": "14:10",
+      "duradaMinuts": 75,
+      "descripcio": "Atenció i resolució"
+    },
+    {
+      "id": "task-u-ana-5-3",
+      "usuariId": "u-ana",
+      "jornadaId": "jd-u-ana-5",
+      "tipusTascaId": "tt-doc",
+      "horaInici": "15:35",
+      "horaFi": "16:10",
+      "duradaMinuts": 90,
+      "descripcio": "Informe i documentació"
+    },
+    {
+      "id": "task-u-ana-6-0",
+      "usuariId": "u-ana",
+      "jornadaId": "jd-u-ana-6",
+      "tipusTascaId": "tt-reunio",
+      "horaInici": "09:42",
+      "horaFi": "10:17",
+      "duradaMinuts": 95,
+      "descripcio": "Implementació de funcionalitats"
+    },
+    {
+      "id": "task-u-ana-6-1",
+      "usuariId": "u-ana",
+      "jornadaId": "jd-u-ana-6",
+      "tipusTascaId": "tt-suport",
+      "horaInici": "11:42",
+      "horaFi": "12:17",
+      "duradaMinuts": 65,
+      "descripcio": "Revisió i coordinació"
+    },
+    {
+      "id": "task-u-ana-6-2",
+      "usuariId": "u-ana",
+      "jornadaId": "jd-u-ana-6",
+      "tipusTascaId": "tt-doc",
+      "horaInici": "13:42",
+      "horaFi": "14:17",
+      "duradaMinuts": 80,
+      "descripcio": "Atenció i resolució"
+    },
+    {
+      "id": "task-u-ana-6-3",
+      "usuariId": "u-ana",
+      "jornadaId": "jd-u-ana-6",
+      "tipusTascaId": "tt-admin",
+      "horaInici": "15:42",
+      "horaFi": "16:17",
+      "duradaMinuts": 95,
+      "descripcio": "Informe i documentació"
+    },
+    {
+      "id": "task-u-pau-0-0",
+      "usuariId": "u-pau",
+      "jornadaId": "jd-u-pau-0",
+      "tipusTascaId": "tt-reunio",
+      "horaInici": "09:13",
+      "horaFi": "10:48",
+      "duradaMinuts": 65,
+      "descripcio": "Implementació de funcionalitats"
+    },
+    {
+      "id": "task-u-pau-0-1",
+      "usuariId": "u-pau",
+      "jornadaId": "jd-u-pau-0",
+      "tipusTascaId": "tt-suport",
+      "horaInici": "11:13",
+      "horaFi": "12:48",
+      "duradaMinuts": 80,
+      "descripcio": "Revisió i coordinació"
+    },
+    {
+      "id": "task-u-pau-0-2",
+      "usuariId": "u-pau",
+      "jornadaId": "jd-u-pau-0",
+      "tipusTascaId": "tt-doc",
+      "horaInici": "13:13",
+      "horaFi": "14:48",
+      "duradaMinuts": 95,
+      "descripcio": "Atenció i resolució"
+    },
+    {
+      "id": "task-u-pau-0-3",
+      "usuariId": "u-pau",
+      "jornadaId": "jd-u-pau-0",
+      "tipusTascaId": "tt-admin",
+      "horaInici": "15:13",
+      "horaFi": null,
+      "duradaMinuts": 65,
+      "descripcio": "Informe i documentació"
+    },
+    {
+      "id": "task-u-pau-1-0",
+      "usuariId": "u-pau",
+      "jornadaId": "jd-u-pau-1",
+      "tipusTascaId": "tt-suport",
+      "horaInici": "09:20",
+      "horaFi": "10:55",
+      "duradaMinuts": 70,
+      "descripcio": "Implementació de funcionalitats"
+    },
+    {
+      "id": "task-u-pau-1-1",
+      "usuariId": "u-pau",
+      "jornadaId": "jd-u-pau-1",
+      "tipusTascaId": "tt-doc",
+      "horaInici": "11:20",
+      "horaFi": "12:55",
+      "duradaMinuts": 85,
+      "descripcio": "Revisió i coordinació"
+    },
+    {
+      "id": "task-u-pau-1-2",
+      "usuariId": "u-pau",
+      "jornadaId": "jd-u-pau-1",
+      "tipusTascaId": "tt-admin",
+      "horaInici": "13:20",
+      "horaFi": "14:55",
+      "duradaMinuts": 100,
+      "descripcio": "Atenció i resolució"
+    },
+    {
+      "id": "task-u-pau-1-3",
+      "usuariId": "u-pau",
+      "jornadaId": "jd-u-pau-1",
+      "tipusTascaId": "tt-desenvol",
+      "horaInici": "15:20",
+      "horaFi": "16:55",
+      "duradaMinuts": 70,
+      "descripcio": "Informe i documentació"
+    },
+    {
+      "id": "task-u-pau-2-0",
+      "usuariId": "u-pau",
+      "jornadaId": "jd-u-pau-2",
+      "tipusTascaId": "tt-doc",
+      "horaInici": "09:27",
+      "horaFi": "10:02",
+      "duradaMinuts": 75,
+      "descripcio": "Implementació de funcionalitats"
+    },
+    {
+      "id": "task-u-pau-2-1",
+      "usuariId": "u-pau",
+      "jornadaId": "jd-u-pau-2",
+      "tipusTascaId": "tt-admin",
+      "horaInici": "11:27",
+      "horaFi": "12:02",
+      "duradaMinuts": 90,
+      "descripcio": "Revisió i coordinació"
+    },
+    {
+      "id": "task-u-pau-2-2",
+      "usuariId": "u-pau",
+      "jornadaId": "jd-u-pau-2",
+      "tipusTascaId": "tt-desenvol",
+      "horaInici": "13:27",
+      "horaFi": "14:02",
+      "duradaMinuts": 105,
+      "descripcio": "Atenció i resolució"
+    },
+    {
+      "id": "task-u-pau-2-3",
+      "usuariId": "u-pau",
+      "jornadaId": "jd-u-pau-2",
+      "tipusTascaId": "tt-reunio",
+      "horaInici": "15:27",
+      "horaFi": "16:02",
+      "duradaMinuts": 75,
+      "descripcio": "Informe i documentació"
+    },
+    {
+      "id": "task-u-pau-3-0",
+      "usuariId": "u-pau",
+      "jornadaId": "jd-u-pau-3",
+      "tipusTascaId": "tt-admin",
+      "horaInici": "09:34",
+      "horaFi": "10:09",
+      "duradaMinuts": 80,
+      "descripcio": "Implementació de funcionalitats"
+    },
+    {
+      "id": "task-u-pau-3-1",
+      "usuariId": "u-pau",
+      "jornadaId": "jd-u-pau-3",
+      "tipusTascaId": "tt-desenvol",
+      "horaInici": "11:34",
+      "horaFi": "12:09",
+      "duradaMinuts": 95,
+      "descripcio": "Revisió i coordinació"
+    },
+    {
+      "id": "task-u-pau-3-2",
+      "usuariId": "u-pau",
+      "jornadaId": "jd-u-pau-3",
+      "tipusTascaId": "tt-reunio",
+      "horaInici": "13:34",
+      "horaFi": "14:09",
+      "duradaMinuts": 65,
+      "descripcio": "Atenció i resolució"
+    },
+    {
+      "id": "task-u-pau-3-3",
+      "usuariId": "u-pau",
+      "jornadaId": "jd-u-pau-3",
+      "tipusTascaId": "tt-suport",
+      "horaInici": "15:34",
+      "horaFi": "16:09",
+      "duradaMinuts": 80,
+      "descripcio": "Informe i documentació"
+    },
+    {
+      "id": "task-u-pau-4-0",
+      "usuariId": "u-pau",
+      "jornadaId": "jd-u-pau-4",
+      "tipusTascaId": "tt-desenvol",
+      "horaInici": "09:41",
+      "horaFi": "10:16",
+      "duradaMinuts": 85,
+      "descripcio": "Implementació de funcionalitats"
+    },
+    {
+      "id": "task-u-pau-4-1",
+      "usuariId": "u-pau",
+      "jornadaId": "jd-u-pau-4",
+      "tipusTascaId": "tt-reunio",
+      "horaInici": "11:41",
+      "horaFi": "12:16",
+      "duradaMinuts": 100,
+      "descripcio": "Revisió i coordinació"
+    },
+    {
+      "id": "task-u-pau-4-2",
+      "usuariId": "u-pau",
+      "jornadaId": "jd-u-pau-4",
+      "tipusTascaId": "tt-suport",
+      "horaInici": "13:41",
+      "horaFi": "14:16",
+      "duradaMinuts": 70,
+      "descripcio": "Atenció i resolució"
+    },
+    {
+      "id": "task-u-pau-4-3",
+      "usuariId": "u-pau",
+      "jornadaId": "jd-u-pau-4",
+      "tipusTascaId": "tt-doc",
+      "horaInici": "15:41",
+      "horaFi": "16:16",
+      "duradaMinuts": 85,
+      "descripcio": "Informe i documentació"
+    },
+    {
+      "id": "task-u-pau-5-0",
+      "usuariId": "u-pau",
+      "jornadaId": "jd-u-pau-5",
+      "tipusTascaId": "tt-reunio",
+      "horaInici": "09:48",
+      "horaFi": "10:23",
+      "duradaMinuts": 90,
+      "descripcio": "Implementació de funcionalitats"
+    },
+    {
+      "id": "task-u-pau-5-1",
+      "usuariId": "u-pau",
+      "jornadaId": "jd-u-pau-5",
+      "tipusTascaId": "tt-suport",
+      "horaInici": "11:48",
+      "horaFi": "12:23",
+      "duradaMinuts": 105,
+      "descripcio": "Revisió i coordinació"
+    },
+    {
+      "id": "task-u-pau-5-2",
+      "usuariId": "u-pau",
+      "jornadaId": "jd-u-pau-5",
+      "tipusTascaId": "tt-doc",
+      "horaInici": "13:48",
+      "horaFi": "14:23",
+      "duradaMinuts": 75,
+      "descripcio": "Atenció i resolució"
+    },
+    {
+      "id": "task-u-pau-5-3",
+      "usuariId": "u-pau",
+      "jornadaId": "jd-u-pau-5",
+      "tipusTascaId": "tt-admin",
+      "horaInici": "15:48",
+      "horaFi": "16:23",
+      "duradaMinuts": 90,
+      "descripcio": "Informe i documentació"
+    },
+    {
+      "id": "task-u-pau-6-0",
+      "usuariId": "u-pau",
+      "jornadaId": "jd-u-pau-6",
+      "tipusTascaId": "tt-suport",
+      "horaInici": "09:55",
+      "horaFi": "10:30",
+      "duradaMinuts": 95,
+      "descripcio": "Implementació de funcionalitats"
+    },
+    {
+      "id": "task-u-pau-6-1",
+      "usuariId": "u-pau",
+      "jornadaId": "jd-u-pau-6",
+      "tipusTascaId": "tt-doc",
+      "horaInici": "11:55",
+      "horaFi": "12:30",
+      "duradaMinuts": 65,
+      "descripcio": "Revisió i coordinació"
+    },
+    {
+      "id": "task-u-pau-6-2",
+      "usuariId": "u-pau",
+      "jornadaId": "jd-u-pau-6",
+      "tipusTascaId": "tt-admin",
+      "horaInici": "13:55",
+      "horaFi": "14:30",
+      "duradaMinuts": 80,
+      "descripcio": "Atenció i resolució"
+    },
+    {
+      "id": "task-u-pau-6-3",
+      "usuariId": "u-pau",
+      "jornadaId": "jd-u-pau-6",
+      "tipusTascaId": "tt-desenvol",
+      "horaInici": "15:55",
+      "horaFi": "16:30",
+      "duradaMinuts": 95,
+      "descripcio": "Informe i documentació"
+    }
+  ]
+}
