@@ -277,6 +277,11 @@ class RegHorApp:
         self.journey_visual_state = None
         self.pause_blink_after_id = None
         self.pause_blink_phase = False
+        self.task_visual_state = None
+        self.pomodoro_visual_state = None
+        self.pomodoro_pause_blink_after_id = None
+        self.pomodoro_pause_blink_phase = False
+        self.last_dynamic_refresh_minute = None
         self.heading_labels = {}
         self.section_labels = []
         self.analytics_user_by_label = {}
@@ -466,7 +471,7 @@ class RegHorApp:
         )
         self.finish_task_button.pack(side="left", padx=(0, 7))
         self.start_task_button = ttk.Button(
-            task_input, text="", style="Accent.TButton", command=self.toggle_task
+            task_input, text="", style="TaskStart.TButton", command=self.toggle_task
         )
         self.start_task_button.pack(side="left")
         self.recent_frame = tk.Frame(quick)
@@ -491,16 +496,18 @@ class RegHorApp:
         )
         self.pomodoro_progress.pack(side="left", fill="x", expand=True, padx=(0, 10))
         self.pomodoro_start_button = ttk.Button(
-            pomodoro_controls, text="", style="Accent.TButton",
+            pomodoro_controls, text="", style="PomodoroStart.TButton",
             command=self.start_pomodoro,
         )
         self.pomodoro_start_button.pack(side="left", padx=3)
         self.pomodoro_pause_button = ttk.Button(
-            pomodoro_controls, text="", command=self.toggle_pomodoro_pause,
+            pomodoro_controls, text="", style="PomodoroPause.TButton",
+            command=self.toggle_pomodoro_pause,
         )
         self.pomodoro_pause_button.pack(side="left", padx=3)
         self.pomodoro_reset_button = ttk.Button(
-            pomodoro_controls, text="", command=self.reset_pomodoro,
+            pomodoro_controls, text="", style="PomodoroReset.TButton",
+            command=self.reset_pomodoro,
         )
         self.pomodoro_reset_button.pack(side="left", padx=3)
 
@@ -1001,15 +1008,17 @@ class RegHorApp:
         self.style.configure(
             "Danger.TButton", foreground=color["danger"], padding=(9, 6)
         )
-        self._set_journey_button_style(
+        self._set_button_style(
             "JourneyStart.TButton", color["accent"], color["accent_text"]
         )
-        self._set_journey_button_style(
+        self._set_button_style(
             "JourneyPause.TButton", color["soft"], color["text"]
         )
-        self._set_journey_button_style(
+        self._set_button_style(
             "JourneyFinish.TButton", color["danger"], color["accent_text"]
         )
+        self._sync_task_button_colors(force=True)
+        self._sync_pomodoro_button_colors(force=True)
         self.style.configure(
             "TEntry", fieldbackground=color["surface"], foreground=color["text"],
             bordercolor=color["border"], insertcolor=color["text"],
@@ -1051,7 +1060,7 @@ class RegHorApp:
         self.refresh_canvases()
         self._sync_journey_button_colors(self.today_journey(), force=True)
 
-    def _set_journey_button_style(self, style_name: str, background: str, foreground: str) -> None:
+    def _set_button_style(self, style_name: str, background: str, foreground: str) -> None:
         self.style.configure(
             style_name,
             background=background,
@@ -1080,10 +1089,10 @@ class RegHorApp:
         color = self.palette
         if visual_state == "paused":
             paused_background = color["soft"]
-            self._set_journey_button_style(
+            self._set_button_style(
                 "JourneyStart.TButton", paused_background, color["text"]
             )
-            self._set_journey_button_style(
+            self._set_button_style(
                 "JourneyFinish.TButton", paused_background, color["text"]
             )
             self._blink_pause_button()
@@ -1094,13 +1103,13 @@ class RegHorApp:
         else:
             start_background, finish_background = color["accent"], color["danger"]
             start_foreground, finish_foreground = color["accent_text"], color["accent_text"]
-        self._set_journey_button_style(
+        self._set_button_style(
             "JourneyStart.TButton", start_background, start_foreground
         )
-        self._set_journey_button_style(
+        self._set_button_style(
             "JourneyPause.TButton", color["soft"], color["text"]
         )
-        self._set_journey_button_style(
+        self._set_button_style(
             "JourneyFinish.TButton", finish_background, finish_foreground
         )
 
@@ -1109,10 +1118,75 @@ class RegHorApp:
             return
         self.pause_blink_phase = not self.pause_blink_phase
         background = "#b91c1c" if self.pause_blink_phase else "#ef4444"
-        self._set_journey_button_style(
+        self._set_button_style(
             "JourneyPause.TButton", background, "#ffffff"
         )
         self.pause_blink_after_id = self.root.after(500, self._blink_pause_button)
+
+    def _sync_task_button_colors(self, force: bool = False) -> None:
+        visual_state = "running" if self.active_task() else "idle"
+        if visual_state == self.task_visual_state and not force:
+            return
+        self.task_visual_state = visual_state
+        color = self.palette
+        if visual_state == "running":
+            start_background, finish_background = color["danger"], color["accent"]
+        else:
+            start_background, finish_background = color["accent"], color["danger"]
+        self._set_button_style(
+            "TaskStart.TButton", start_background, color["accent_text"]
+        )
+        self._set_button_style(
+            "TaskFinish.TButton", finish_background, color["accent_text"]
+        )
+
+    def _sync_pomodoro_button_colors(self, force: bool = False) -> None:
+        timer = self.pomodoro
+        visual_state = (
+            "idle" if timer.phase == "idle"
+            else "paused" if timer.paused
+            else "running"
+        )
+        if visual_state == self.pomodoro_visual_state and not force:
+            return
+        if self.pomodoro_pause_blink_after_id is not None:
+            self.root.after_cancel(self.pomodoro_pause_blink_after_id)
+            self.pomodoro_pause_blink_after_id = None
+        self.pomodoro_visual_state = visual_state
+        self.pomodoro_pause_blink_phase = False
+        color = self.palette
+        if visual_state == "paused":
+            self._set_button_style(
+                "PomodoroStart.TButton", color["soft"], color["text"]
+            )
+            self._set_button_style(
+                "PomodoroReset.TButton", color["soft"], color["text"]
+            )
+            self._blink_pomodoro_pause_button()
+            return
+        if visual_state == "running":
+            start_background, reset_background = color["danger"], color["accent"]
+        else:
+            start_background, reset_background = color["accent"], color["danger"]
+        self._set_button_style(
+            "PomodoroStart.TButton", start_background, color["accent_text"]
+        )
+        self._set_button_style(
+            "PomodoroPause.TButton", color["soft"], color["text"]
+        )
+        self._set_button_style(
+            "PomodoroReset.TButton", reset_background, color["accent_text"]
+        )
+
+    def _blink_pomodoro_pause_button(self) -> None:
+        if self.pomodoro_visual_state != "paused":
+            return
+        self.pomodoro_pause_blink_phase = not self.pomodoro_pause_blink_phase
+        background = "#b91c1c" if self.pomodoro_pause_blink_phase else "#ef4444"
+        self._set_button_style("PomodoroPause.TButton", background, "#ffffff")
+        self.pomodoro_pause_blink_after_id = self.root.after(
+            500, self._blink_pomodoro_pause_button
+        )
 
     def _apply_widget_theme(self, widget, color: dict) -> None:
         if isinstance(widget, tk.Canvas):
@@ -1162,7 +1236,7 @@ class RegHorApp:
             self.refresh()
 
     def refresh(self) -> None:
-        self.language_button.configure(text=self.language.upper())
+        self.language_button.configure(text="ES" if self.language == "ca" else "CA")
         self.profile_box.configure(
             values=[
                 user_display_name(user)
@@ -1350,17 +1424,22 @@ class RegHorApp:
         self.finish_task_button.state(
             ["!disabled"] if self.active_task() else ["disabled"]
         )
+        self._sync_task_button_colors()
         self._sync_journey_button_colors(day)
         if dynamic_only:
-            self._render_task_tree()
-            self._render_recent_tasks()
-            self._render_personal_chart()
+            self._render_task_tree(dynamic_only=True)
+            minute_key = datetime.now().strftime("%Y-%m-%d %H:%M")
+            if minute_key != self.last_dynamic_refresh_minute:
+                self._render_recent_tasks()
+                self._render_personal_chart()
+                self.last_dynamic_refresh_minute = minute_key
             self._refresh_pomodoro()
             return
         self._render_type_picker()
         self._render_task_tree()
         self._render_recent_tasks()
         self._render_personal_chart()
+        self.last_dynamic_refresh_minute = datetime.now().strftime("%Y-%m-%d %H:%M")
         self._refresh_pomodoro()
 
     def _render_type_picker(self) -> None:
@@ -1390,12 +1469,8 @@ class RegHorApp:
         self.selected_type_id = type_id
         self._render_type_picker()
 
-    def _render_task_tree(self) -> None:
+    def _render_task_tree(self, dynamic_only: bool = False) -> None:
         types = {item["id"]: item for item in self.data["tipusTasques"]}
-        selected = self.task_tree.selection()
-        selected_id = selected[0] if selected else None
-        for item in self.task_tree.get_children():
-            self.task_tree.delete(item)
         columns = (
             ("start", self.tr("start"), 70),
             ("end", self.tr("end"), 70),
@@ -1403,16 +1478,17 @@ class RegHorApp:
             ("description", self.tr("description_label"), 230),
             ("duration", self.tr("worked"), 90),
         )
-        for column, title, width in columns:
-            indicator = ""
-            if self.task_sort_column == column:
-                indicator = " ↓" if self.task_sort_descending else " ↑"
-            self.task_tree.heading(
-                column,
-                text=f"{title}{indicator}",
-                command=lambda selected=column: self.sort_today_tasks(selected),
-            )
-            self.task_tree.column(column, width=width, minwidth=55, stretch=column == "description")
+        if not dynamic_only:
+            for column, title, width in columns:
+                indicator = ""
+                if self.task_sort_column == column:
+                    indicator = " ↓" if self.task_sort_descending else " ↑"
+                self.task_tree.heading(
+                    column,
+                    text=f"{title}{indicator}",
+                    command=lambda selected=column: self.sort_today_tasks(selected),
+                )
+                self.task_tree.column(column, width=width, minwidth=55, stretch=column == "description")
         tasks = self.today_tasks()
         if self.task_sort_column:
             type_names = {
@@ -1434,28 +1510,35 @@ class RegHorApp:
                 key=sort_keys[self.task_sort_column],
                 reverse=self.task_sort_descending,
             )
+        task_ids = [task["id"] for task in tasks]
+        if not dynamic_only:
+            for item in self.task_tree.get_children():
+                if item not in task_ids:
+                    self.task_tree.delete(item)
         for task in tasks:
             task_type = types.get(task["tipusTascaId"], {})
             type_name = task_type.get("nomEs" if self.language == "es" else "nomCa", "")
-            self.task_tree.insert(
-                "",
-                "end",
-                iid=task["id"],
-                values=(
-                    task["horaInici"],
-                    task.get("horaFi") or current_time(),
-                    type_name,
-                    task.get("descripcio", ""),
-                    format_duration(
-                        task.get("duradaMinuts", 0)
-                        if task.get("horaFi")
-                        else self.duration(task["horaInici"], None)
-                    ),
+            values = (
+                task["horaInici"],
+                task.get("horaFi") or current_time(),
+                type_name,
+                task.get("descripcio", ""),
+                format_duration(
+                    task.get("duradaMinuts", 0)
+                    if task.get("horaFi")
+                    else self.duration(task["horaInici"], None)
                 ),
             )
-        if selected_id and self.task_tree.exists(selected_id):
-            self.task_tree.selection_set(selected_id)
-            self.task_tree.focus(selected_id)
+            if self.task_tree.exists(task["id"]):
+                self.task_tree.item(task["id"], values=values)
+            elif not dynamic_only:
+                self.task_tree.insert(
+                    "", "end", iid=task["id"], values=values
+                )
+        current_order = list(self.task_tree.get_children())
+        if not dynamic_only and current_order != task_ids:
+            for index, task_id in enumerate(task_ids):
+                self.task_tree.move(task_id, "", index)
 
     def sort_today_tasks(self, column: str) -> None:
         if self.task_sort_column == column:
@@ -1866,6 +1949,7 @@ class RegHorApp:
         self.pomodoro_reset_button.state(
             ["disabled"] if timer.phase == "idle" else ["!disabled"]
         )
+        self._sync_pomodoro_button_colors()
         for key, _variable in self.pomodoro_setting_vars:
             self.pomodoro_setting_vars_map[f"{key}_input"].configure(
                 state="disabled" if timer.phase != "idle" else "normal"
