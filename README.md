@@ -24,6 +24,8 @@ El fitxer es desa de manera atòmica. La configuració permet canviar-ne la ubic
 
 Les categories es poden crear, editar i arxivar des de Configuració. Les categories ja utilitzades s'arxiven per conservar l'historial. A la llista de tasques d'avui es pot seleccionar una entrada per editar-la, reprendre-la o esborrar-la. Els accessos Recents agrupen categoria i descripció i mostren el temps acumulat de totes les jornades.
 
+La vista Avui inclou un temporitzador Pomodoro configurable: focus, pausa curta, pausa llarga després de quatre blocs, avisos sonors i seguiment de la tasca activa. Els valors es desen al fitxer de dades. Les pàgines de Configuració i Analítica es poden desplaçar sense moure el menú lateral. Dreceres: `Ctrl+1` Avui, `Ctrl+2` Analítica, `Ctrl+3` Configuració i `Ctrl+Maj+P` pausa/reprèn el Pomodoro.
+
 ## Dependències del sistema
 
 ### Manjaro / Arch Linux
