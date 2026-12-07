@@ -11,13 +11,17 @@ from reghor import (
     delete_task_type,
     export_csv,
     export_pdf,
+    employee_summary,
     load_data,
     merge_data,
     minutes_between,
     recent_task_groups,
     save_task_type,
+    save_user_profile,
+    set_user_active,
     seed_data,
     PomodoroTimer,
+    user_display_name,
 )
 
 
@@ -147,6 +151,69 @@ class RegHorDataTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             delete_task_type(data, "only")
 
+    def test_employee_profile_create_edit_archive_and_restore(self):
+        data = seed_data(date(2026, 12, 6))
+        employee = save_user_profile(
+            data,
+            None,
+            {
+                "nom": "Joana",
+                "cognoms": "Roca",
+                "adreca": "Carrer de prova 1",
+                "aniversari": "1992-03-14",
+                "mostrarAdreca": True,
+                "mostrarAniversari": False,
+            },
+        )
+        self.assertEqual(user_display_name(employee), "Joana Roca")
+        self.assertTrue(employee["mostrarAdreca"])
+        self.assertFalse(employee["mostrarAniversari"])
+
+        save_user_profile(
+            data,
+            employee,
+            {
+                "nom": "Joana",
+                "cognoms": "Roca Soler",
+                "adreca": "",
+                "aniversari": "",
+            },
+        )
+        self.assertEqual(employee["cognoms"], "Roca Soler")
+        set_user_active(data, "u-ana", False)
+        self.assertFalse(data["usuaris"][0]["actiu"])
+        self.assertTrue(any(task["usuariId"] == "u-ana" for task in data["tasques"]))
+        set_user_active(data, "u-ana", True)
+        self.assertTrue(data["usuaris"][0]["actiu"])
+
+    def test_employee_profile_validates_required_name_and_birthday(self):
+        data = seed_data(date(2026, 12, 6))
+        for values in (
+            {"nom": " ", "aniversari": ""},
+            {"nom": "Noa", "aniversari": "not-a-date"},
+            {"nom": "Noa", "aniversari": "2999-01-01"},
+        ):
+            with self.subTest(values=values), self.assertRaises(ValueError):
+                save_user_profile(data, None, values)
+
+    def test_employee_summary_totals_work_and_tasks(self):
+        data = seed_data(date(2026, 12, 6))
+        summary = employee_summary(data, "u-ana")
+
+        self.assertEqual(summary["taskCount"], 28)
+        self.assertGreater(summary["workedMinutes"], 0)
+        self.assertEqual(
+            sum(item["minutes"] for item in summary["byType"]),
+            sum(task["duradaMinuts"] for task in data["tasques"] if task["usuariId"] == "u-ana"),
+        )
+
+    def test_only_one_active_employee_cannot_be_archived(self):
+        data = {
+            "usuaris": [{"id": "only", "nom": "Una", "actiu": True}],
+        }
+        with self.assertRaises(ValueError):
+            set_user_active(data, "only", False)
+
     def test_pdf_export_creates_a4_report(self):
         data = seed_data(date(2026, 12, 6))
         with tempfile.TemporaryDirectory() as folder:
@@ -156,6 +223,26 @@ class RegHorDataTests(unittest.TestCase):
             content = path.read_bytes()
             self.assertTrue(content.startswith(b"%PDF-"))
             self.assertGreater(len(content), 1000)
+
+    def test_personal_employee_fields_are_not_exported(self):
+        data = seed_data(date(2026, 12, 6))
+        data["usuaris"][0].update(
+            {
+                "adreca": "Adreça confidencial",
+                "aniversari": "1990-01-02",
+                "fotoBase64": "YWJj",
+            }
+        )
+        with tempfile.TemporaryDirectory() as folder:
+            csv_path = Path(folder) / "report.csv"
+            pdf_path = Path(folder) / "report.pdf"
+            export_csv(data, csv_path)
+            export_pdf(data, pdf_path, "Informe de prova")
+
+            self.assertNotIn("Adreça confidencial".encode(), csv_path.read_bytes())
+            self.assertNotIn("1990-01-02".encode(), csv_path.read_bytes())
+            self.assertNotIn("Adreça confidencial".encode(), pdf_path.read_bytes())
+            self.assertNotIn("1990-01-02".encode(), pdf_path.read_bytes())
 
     def test_load_rejects_invalid_json_shape(self):
         with tempfile.TemporaryDirectory() as folder:
