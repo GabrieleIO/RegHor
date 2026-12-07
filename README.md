@@ -2,9 +2,11 @@
 
 Registre horari i de tasques / Registro horario y de tareas.
 
-Aplicació multiplataforma construïda amb **Python 3**, Flask, HTML5 i CSS, amb una finestra nativa mitjançant PyWebView i mode compatible al navegador.
+Aplicació d'escriptori multiplataforma feta íntegrament en **Python** amb Tkinter/ttk. La interfície, els gràfics, els diàlegs i la persistència són Python natiu: no utilitza HTML, CSS, JavaScript, navegador ni servidor web.
 
-## Preparació
+## Executar
+
+Cal Python 3.10 o posterior amb Tkinter. El PDF requereix ReportLab.
 
 ```bash
 python -m venv .venv
@@ -13,32 +15,39 @@ pip install -r requirements.txt
 python app.py
 ```
 
-La primera execució crea dades d'exemple i el fitxer JSON al directori natiu:
+La primera execució inicialitza el fitxer de dades amb dos perfils, cinc tipus de tasca i registres d'exemple dels darrers set dies:
 
-- **Linux:** `~/.local/share/RegHor/reghor-dades.json`
+- **GNU/Linux:** `~/.local/share/reghor/reghor-dades.json` (o `$XDG_DATA_HOME/reghor/`)
 - **Windows:** `%APPDATA%\RegHor\reghor-dades.json`
 
-Per executar només el servidor web: `flask --app app run`.
+El fitxer es desa de manera atòmica. La configuració permet canviar-ne la ubicació, obrir-ne la carpeta i fusionar un altre JSON sense duplicar identificadors.
 
-## Compilar
+## Dependències del sistema
 
-### GNU/Linux (Manjaro / Arch)
+### Manjaro / Arch Linux
 
 ```bash
-sudo pacman -S python gtk3 webkit2gtk
-python -m pip install pyinstaller
-pyinstaller --noconsole --onefile --add-data "templates:templates" --add-data "static:static" app.py
+sudo pacman -S python tk
 ```
-
-També es pot distribuir com a paquet local amb `makepkg` o generar un AppImage amb les eines habituals del vostre entorn.
 
 ### Windows 11
 
-```powershell
-py -m venv .venv
-.venv\Scripts\activate
-pip install -r requirements.txt pyinstaller
-pyinstaller --noconsole --onefile --add-data "templates;templates" --add-data "static;static" app.py
+Instal·la Python des de [python.org](https://www.python.org/downloads/windows/) amb Tcl/Tk habilitat.
+
+## Crear executable
+
+Instal·la PyInstaller dins de l'entorn virtual i genera l'executable a cada sistema operatiu:
+
+```bash
+python -m pip install pyinstaller
+pyinstaller --noconsole --onefile --name RegHor app.py
 ```
 
-L'executable queda a `dist\app.exe`. Per crear un `.msi`, empaqueteu el `.exe` amb WiX Toolset o Inno Setup.
+- A Linux, l'executable queda a `dist/RegHor`. Es pot empaquetar en un paquet Arch o amb AppImage.
+- A Windows, queda a `dist/RegHor.exe`. Es pot empaquetar en `.msi` amb WiX Toolset.
+
+## Proves
+
+```bash
+python -m unittest discover -s tests
+```

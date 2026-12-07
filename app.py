@@ -1,247 +1,1393 @@
-import os
 import json
-import shutil
+import os
+import platform
 import subprocess
 import sys
-from datetime import datetime, timedelta, date
+import tkinter as tk
+import uuid
+from datetime import date, datetime, timedelta
 from pathlib import Path
+from tkinter import filedialog, messagebox, ttk
 
-from flask import Flask, jsonify, render_template, request, send_file
-from platformdirs import user_data_dir
+from reghor import (
+    FILE_NAME,
+    atomic_save,
+    current_time,
+    default_data_path,
+    export_csv,
+    export_pdf,
+    load_data,
+    merge_data,
+    minutes_between,
+    seed_data,
+)
 
-APP_NAME = "RegHor"
-FILE_NAME = "reghor-dades.json"
-app = Flask(__name__)
+LANG = {
+    "ca": {
+        "today": "Avui", "analytics": "Analítica", "settings": "Configuració",
+        "start_day": "Iniciar jornada", "pause": "Pausa", "resume": "Reprendre",
+        "finish_day": "Finalitzar jornada", "worked": "Temps treballat",
+        "assigned": "Temps imputat", "start_task": "Iniciar tasca",
+        "finish_task": "Finalitzar tasca",
+        "description": "Descripció", "tasks": "Tasques d'avui",
+        "manual": "Afegir tasca manual", "edit": "Editar", "delete": "Eliminar",
+        "type": "Tipus de tasca", "distribution": "Repartiment del dia",
+        "period": "Període", "all_team": "Tot l'equip", "week": "Aquesta setmana",
+        "month": "Aquest mes", "last_month": "Mes passat", "custom": "Personalitzat",
+        "from": "Des de", "to": "Fins a", "hours": "Hores", "count": "Tasques",
+        "percent": "Percentatge", "export_csv": "Exportar CSV", "export_pdf": "Informe PDF",
+        "environment": "Entorn", "data_file": "Fitxer de dades",
+        "change_file": "Canviar ubicació del fitxer .json",
+        "open_folder": "Obrir carpeta", "import": "Fusionar / Importar .json",
+        "language": "Idioma", "theme": "Aparença", "light": "Clar",
+        "dark": "Fosc", "system": "Sistema", "save": "Desar",
+        "cancel": "Cancel·lar", "start": "Inici", "end": "Fi",
+        "description_label": "Descripció", "no_tasks": "Encara no hi ha tasques avui.",
+        "choose_user": "Perfil", "quick": "Recents", "status_running": "Jornada en curs",
+        "status_pause": "En pausa", "status_done": "Jornada finalitzada",
+        "status_none": "Jornada no iniciada", "select_task": "Selecciona una tasca.",
+        "confirm_delete": "Vols eliminar aquesta tasca?", "report_title": "Informe de registre horari",
+        "file_saved": "Fitxer desat correctament.", "invalid_json": "El fitxer JSON no és vàlid.",
+        "start_first": "Inicia la jornada abans de registrar tasques.",
+        "task_active": "Finalitza la tasca actual abans de reprendre'n una altra.",
+        "member": "Membre", "date": "Data", "time": "Hora",
+    },
+    "es": {
+        "today": "Hoy", "analytics": "Analítica", "settings": "Configuración",
+        "start_day": "Iniciar jornada", "pause": "Pausa", "resume": "Reanudar",
+        "finish_day": "Finalizar jornada", "worked": "Tiempo trabajado",
+        "assigned": "Tiempo imputado", "start_task": "Iniciar tarea",
+        "finish_task": "Finalizar tarea",
+        "description": "Descripción", "tasks": "Tareas de hoy",
+        "manual": "Añadir tarea manual", "edit": "Editar", "delete": "Eliminar",
+        "type": "Tipo de tarea", "distribution": "Distribución del día",
+        "period": "Periodo", "all_team": "Todo el equipo", "week": "Esta semana",
+        "month": "Este mes", "last_month": "Mes pasado", "custom": "Personalizado",
+        "from": "Desde", "to": "Hasta", "hours": "Horas", "count": "Tareas",
+        "percent": "Porcentaje", "export_csv": "Exportar CSV", "export_pdf": "Informe PDF",
+        "environment": "Entorno", "data_file": "Archivo de datos",
+        "change_file": "Cambiar ubicación del archivo .json",
+        "open_folder": "Abrir carpeta", "import": "Fusionar / Importar .json",
+        "language": "Idioma", "theme": "Apariencia", "light": "Claro",
+        "dark": "Oscuro", "system": "Sistema", "save": "Guardar",
+        "cancel": "Cancelar", "start": "Inicio", "end": "Fin",
+        "description_label": "Descripción", "no_tasks": "Todavía no hay tareas hoy.",
+        "choose_user": "Perfil", "quick": "Recientes", "status_running": "Jornada en curso",
+        "status_pause": "En pausa", "status_done": "Jornada finalizada",
+        "status_none": "Jornada no iniciada", "select_task": "Selecciona una tarea.",
+        "confirm_delete": "¿Quieres eliminar esta tarea?", "report_title": "Informe de registro horario",
+        "file_saved": "Archivo guardado correctamente.", "invalid_json": "El archivo JSON no es válido.",
+        "start_first": "Inicia la jornada antes de registrar tareas.",
+        "task_active": "Finaliza la tarea actual antes de reanudar otra.",
+        "member": "Miembro", "date": "Fecha", "time": "Hora",
+    },
+}
 
-
-def data_dir() -> Path:
-    env_path = os.environ.get("REGHOR_DATA_FILE")
-    if env_path:
-        return Path(env_path).expanduser()
-    return Path(user_data_dir(APP_NAME, APP_NAME)) / FILE_NAME
-
-
-def pad(value: int) -> str:
-    return str(value).zfill(2)
-
-
-def time_now() -> str:
-    now = datetime.now()
-    return f"{pad(now.hour)}:{pad(now.minute)}"
-
-
-def seed_data() -> dict:
-    today = date.today()
-    users = [
-        {"id": "u-ana", "nom": "Ana Martí", "rol": "admin", "colorAvatar": "#7c3aed", "actiu": True},
-        {"id": "u-pau", "nom": "Pau Soler", "rol": "usuari", "colorAvatar": "#0ea5a4", "actiu": True},
-    ]
-    task_types = [
-        {"id": "tt-desenvol", "nomCa": "Desenvolupament", "nomEs": "Desarrollo", "color": "#6c5ce7", "actiu": True},
-        {"id": "tt-reunio", "nomCa": "Reunions", "nomEs": "Reuniones", "color": "#ec4899", "actiu": True},
-        {"id": "tt-suport", "nomCa": "Suport", "nomEs": "Soporte", "color": "#f59e0b", "actiu": True},
-        {"id": "tt-doc", "nomCa": "Documentació", "nomEs": "Documentación", "color": "#22c55e", "actiu": True},
-        {"id": "tt-admin", "nomCa": "Administració", "nomEs": "Administración", "color": "#64748b", "actiu": True},
-    ]
-    journeys = []
-    tasks = []
-    descriptions = ["Implementació de funcionalitats", "Revisió i coordinació", "Atenció i resolució", "Informe i documentació"]
-    for user_index, user in enumerate(users):
-        for day_index in range(7):
-            day = today - timedelta(days=day_index)
-            journey_id = f"jd-{user['id']}-{day_index}"
-            journeys.append({
-                "id": journey_id,
-                "usuariId": user["id"],
-                "data": day.isoformat(),
-                "horaIniciJornada": "08:45" if day_index == 0 else "09:00",
-                "horaFiJornada": None if day_index == 0 else "17:30",
-                "pauses": [{"inici": "13:15", "fi": None if day_index == 0 else "13:45"}],
-                "estat": "en_curs" if day_index == 0 else "finalitzada",
-            })
-            for task_index in range(4):
-                hour = 9 + task_index * 2
-                start_minutes = (day_index * 7 + user_index * 13) % 60
-                start = f"{pad(hour)}:{pad(start_minutes)}"
-                end = None if day_index == 0 and task_index == 3 else f"{pad(hour + 1)}:{pad((start_minutes + 35) % 60)}"
-                tasks.append({
-                    "id": f"task-{user['id']}-{day_index}-{task_index}",
-                    "usuariId": user["id"],
-                    "jornadaId": journey_id,
-                    "tipusTascaId": task_types[(task_index + day_index + user_index) % len(task_types)]["id"],
-                    "horaInici": start,
-                    "horaFi": end,
-                    "duradaMinuts": 65 + ((task_index * 15 + day_index * 5) % 45),
-                    "descripcio": descriptions[task_index],
-                })
-    return {
-        "versio": "1.0",
-        "sistemaUltimaModificacio": sys.platform,
-        "ultimaActualitzacio": datetime.now().isoformat(),
-        "usuaris": users,
-        "tipusTasques": task_types,
-        "jornades": journeys,
-        "tasques": tasks,
-    }
-
-
-def get_data() -> dict:
-    path = data_dir()
-    if not path.exists():
-        path.parent.mkdir(parents=True, exist_ok=True)
-        atomic_save(seed_data())
-    with path.open("r", encoding="utf-8") as handle:
-        return json.load(handle)
-
-
-def atomic_save(data: dict) -> None:
-    path = data_dir()
-    path.parent.mkdir(parents=True, exist_ok=True)
-    data["ultimaActualitzacio"] = datetime.now().isoformat()
-    temp = path.with_suffix(path.suffix + ".tmp")
-    with temp.open("w", encoding="utf-8") as handle:
-        json.dump(data, handle, ensure_ascii=False, indent=2)
-        handle.flush()
-        os.fsync(handle.fileno())
-    os.replace(temp, path)
+COLORS = {
+    "light": {
+        "window": "#f4f6fb", "surface": "#ffffff", "sidebar": "#111827",
+        "text": "#172033", "muted": "#8791a2", "border": "#e4e8ef",
+        "accent": "#6857df", "accent_text": "#ffffff", "soft": "#eef0fb",
+        "danger": "#c94b50", "success": "#1b9a67", "canvas": "#ffffff",
+    },
+    "dark": {
+        "window": "#0d1320", "surface": "#151d2b", "sidebar": "#111827",
+        "text": "#e7ebf2", "muted": "#9aa4b5", "border": "#30394b",
+        "accent": "#8175ef", "accent_text": "#ffffff", "soft": "#242b40",
+        "danger": "#f0787d", "success": "#42c891", "canvas": "#151d2b",
+    },
+}
 
 
-@app.get("/")
-def index():
-    return render_template("index.html")
+def new_id(prefix: str) -> str:
+    return f"{prefix}-{uuid.uuid4().hex[:12]}"
 
 
-@app.get("/api/data")
-def api_data():
-    return jsonify(get_data())
+def format_duration(minutes: int) -> str:
+    return f"{minutes // 60}h {minutes % 60:02d}m"
 
 
-@app.post("/api/save")
-def api_save():
-    data = request.get_json(force=True)
-    atomic_save(data)
-    return jsonify({"ok": True, "path": str(data_dir())})
+class RegHorApp:
+    def __init__(self, root: tk.Tk):
+        self.root = root
+        self.path = default_data_path()
+        self.data = load_data(self.path)
+        if not self.path.exists():
+            atomic_save(self.data, self.path)
+        self.language = "ca"
+        self.theme = "system"
+        self.dark = False
+        self.current_user_id = next(
+            (user["id"] for user in self.data["usuaris"] if user.get("actiu")),
+            self.data["usuaris"][0]["id"],
+        )
+        self.selected_type_id = self.data["tipusTasques"][0]["id"]
+        self.view = "today"
+        self.period_key = "today"
+        self.heading_labels = {}
+        self.section_labels = []
+        self.root.title("RegHor · Registre horari i de tasques")
+        self.root.geometry("1220x820")
+        self.root.minsize(760, 620)
+        self.style = ttk.Style(self.root)
+        if "clam" in self.style.theme_names():
+            self.style.theme_use("clam")
+        self._build_shell()
+        self.apply_theme()
+        self.refresh()
+        self.tick()
 
+    def tr(self, key: str) -> str:
+        return LANG[self.language].get(key, key)
 
-@app.post("/api/import")
-def api_import():
-    source = request.files.get("file")
-    if not source:
-        return jsonify({"error": "No s'ha rebut cap fitxer"}), 400
-    incoming = json.loads(source.read().decode("utf-8-sig"))
-    base = get_data()
+    @property
+    def palette(self) -> dict:
+        return COLORS["dark" if self.dark else "light"]
 
-    def merge(items_name):
-        merged = {item["id"]: item for item in base[items_name]}
-        for item in incoming.get(items_name, []):
-            merged[item["id"]] = item
-        base[items_name] = list(merged.values())
+    @property
+    def user(self) -> dict:
+        return next(
+            (item for item in self.data["usuaris"] if item["id"] == self.current_user_id),
+            self.data["usuaris"][0],
+        )
 
-    for key in ("usuaris", "tipusTasques", "jornades", "tasques"):
-        merge(key)
-    atomic_save(base)
-    return jsonify(base)
-
-
-@app.get("/api/export/csv")
-def export_csv():
-    data = get_data()
-    separator = ";"
-    lines = ["Usuari;Data;Hora inici;Hora fi;Durada (min);Tipus;Descripció"]
-    for task in data["tasques"]:
-        user = next((u for u in data["usuaris"] if u["id"] == task["usuariId"]), None)
-        journey = next((j for j in data["jornades"] if j["id"] == task["jornadaId"]), None)
-        task_type = next((t for t in data["tipusTasques"] if t["id"] == task["tipusTascaId"]), None)
-        row = [
-            user["nom"] if user else "",
-            journey["data"] if journey else "",
-            task["horaInici"],
-            task["horaFi"] or "",
-            str(task["duradaMinuts"]),
-            task_type["nomCa"] if task_type else "",
-            task["descripcio"],
-        ]
-        lines.append(separator.join(f'"{value.replace(chr(34), chr(34) * 2)}"' for value in row))
-    path = Path("reghor-export.csv")
-    path.write_text("\ufeff" + "\r\n".join(lines), encoding="utf-8")
-    return send_file(path, as_attachment=True, download_name=f"reghor-{date.today().isoformat()}.csv")
-
-
-@app.get("/api/info")
-def api_info():
-    platform = "Windows 11" if sys.platform.startswith("win") else "GNU/Linux" if sys.platform.startswith("linux") else sys.platform
-    mode = "desktop" if os.environ.get("REGHOR_DESKTOP") else "navegador web"
-    return jsonify({"environment": platform, "mode": mode, "path": str(data_dir())})
-
-
-class NativeApi:
-    def choose_directory(self):
-        try:
-            import webview
-            result = webview.windows[0].create_file_dialog(webview.FileDialog.FOLDER)
-            if not result:
-                return None
-            folder = Path(result[0] if isinstance(result, (list, tuple)) else result)
-            target = folder / FILE_NAME
-            old_path = data_dir()
-            os.environ["REGHOR_DATA_FILE"] = str(target)
-            if old_path.exists():
-                shutil.copy2(old_path, target)
-            elif not target.exists():
-                atomic_save(seed_data())
-            return str(target)
-        except Exception:
-            return None
-
-    def open_folder(self, path):
-        folder = str(Path(path).expanduser().parent)
-        if sys.platform.startswith("win"):
-            os.startfile(folder)
-        elif sys.platform == "darwin":
-            subprocess.Popen(["open", folder])
-        else:
-            subprocess.Popen(["xdg-open", folder])
-        return True
-
-    def choose_import(self):
-        try:
-            import webview
-            result = webview.windows[0].create_file_dialog(
-                webview.FileDialog.OPEN,
-                file_types=("Fitxer JSON (*.json)",),
+    def _build_shell(self) -> None:
+        self.shell = tk.Frame(self.root)
+        self.shell.pack(fill="both", expand=True)
+        self.sidebar = tk.Frame(self.shell, width=205)
+        self.sidebar.pack(side="left", fill="y")
+        self.sidebar.pack_propagate(False)
+        brand = tk.Frame(self.sidebar, bg="#111827")
+        brand.pack(fill="x", padx=18, pady=(23, 28))
+        mark = tk.Label(
+            brand, text="RH", bg="#6857df", fg="white",
+            font=("TkDefaultFont", 11, "bold"), width=4, height=2,
+        )
+        mark.pack(side="left")
+        tk.Label(
+            brand, text="RegHor\nTIME & TASKS", bg="#111827", fg="white",
+            font=("TkDefaultFont", 13, "bold"), justify="left",
+        ).pack(side="left", padx=10)
+        self.nav_buttons = {}
+        self.nav_host = tk.Frame(self.sidebar, bg="#111827")
+        self.nav_host.pack(fill="x", padx=9)
+        for key in ("today", "analytics", "settings"):
+            button = tk.Button(
+                self.nav_host, text="", anchor="w", relief="flat", borderwidth=0,
+                padx=13, pady=11, command=lambda name=key: self.show_view(name),
             )
-            if not result:
-                return None
-            source = Path(result[0] if isinstance(result, (list, tuple)) else result)
-            incoming = json.loads(source.read_text(encoding="utf-8-sig"))
-            base = get_data()
+            button.pack(fill="x", pady=3)
+            self.nav_buttons[key] = button
+        self.sidebar_footer = tk.Label(
+            self.sidebar, text="v1.0 · Python", bg="#111827", fg="#8f99a9",
+            font=("TkDefaultFont", 9),
+        )
+        self.sidebar_footer.pack(side="bottom", pady=15)
 
-            def merge(items_name):
-                merged = {item["id"]: item for item in base[items_name]}
-                for item in incoming.get(items_name, []):
-                    merged[item["id"]] = item
-                base[items_name] = list(merged.values())
+        self.work_area = tk.Frame(self.shell)
+        self.work_area.pack(side="left", fill="both", expand=True)
+        self.topbar = tk.Frame(self.work_area, height=66)
+        self.topbar.pack(fill="x")
+        self.topbar.pack_propagate(False)
+        self.profile_var = tk.StringVar()
+        self.profile_box = ttk.Combobox(
+            self.topbar, textvariable=self.profile_var, state="readonly", width=23
+        )
+        self.profile_box.pack(side="left", padx=(25, 8), pady=15)
+        self.profile_box.bind("<<ComboboxSelected>>", self.on_profile_change)
+        self.language_button = ttk.Button(self.topbar, text="CA", command=self.toggle_language)
+        self.language_button.pack(side="right", padx=(5, 23), pady=15)
+        self.theme_button = ttk.Button(self.topbar, text="◐", command=self.toggle_theme)
+        self.theme_button.pack(side="right", padx=5, pady=15)
+        self.pages = tk.Frame(self.work_area)
+        self.pages.pack(fill="both", expand=True)
+        self.page_frames = {
+            "today": tk.Frame(self.pages),
+            "analytics": tk.Frame(self.pages),
+            "settings": tk.Frame(self.pages),
+        }
+        self._build_today_page()
+        self._build_analytics_page()
+        self._build_settings_page()
+        self.show_view("today")
 
-            for key in ("usuaris", "tipusTasques", "jornades", "tasques"):
-                merge(key)
-            atomic_save(base)
-            return base
-        except Exception:
+    def _build_today_page(self) -> None:
+        page = self.page_frames["today"]
+        self._page_heading(page, "today")
+        journey = self._card(page)
+        journey.pack(fill="x", padx=25, pady=(2, 13))
+        journey.grid_columnconfigure(0, weight=2)
+        journey.grid_columnconfigure(1, weight=2)
+        journey.grid_columnconfigure(2, weight=3)
+        self.journey_status = ttk.Label(journey, text="", style="CardTitle.TLabel")
+        self.journey_status.grid(row=0, column=0, sticky="w", padx=17, pady=(14, 2))
+        self.journey_time = ttk.Label(journey, text="", style="Muted.TLabel")
+        self.journey_time.grid(row=1, column=0, sticky="w", padx=17, pady=(0, 13))
+        self.worked_value = self._metric(journey, "worked", 1)
+        self.assigned_value = self._metric(journey, "assigned", 2)
+        actions = tk.Frame(journey)
+        actions.grid(row=0, column=3, rowspan=2, sticky="e", padx=12)
+        self.start_day_button = ttk.Button(
+            actions, text="", style="Accent.TButton", command=self.start_journey
+        )
+        self.start_day_button.pack(side="left", padx=3)
+        self.pause_button = ttk.Button(actions, text="", command=self.toggle_pause)
+        self.pause_button.pack(side="left", padx=3)
+        self.finish_day_button = ttk.Button(
+            actions, text="", style="Danger.TButton", command=self.finish_journey
+        )
+        self.finish_day_button.pack(side="left", padx=3)
+
+        quick = self._card(page)
+        quick.pack(fill="x", padx=25, pady=(0, 13))
+        self.type_picker = tk.Frame(quick)
+        self.type_picker.pack(fill="x", padx=12, pady=(12, 4))
+        task_input = tk.Frame(quick)
+        task_input.pack(fill="x", padx=12, pady=7)
+        self.description_var = tk.StringVar()
+        self.description_entry = ttk.Entry(task_input, textvariable=self.description_var)
+        self.description_entry.pack(side="left", fill="x", expand=True, padx=(0, 8))
+        self.description_entry.bind("<Return>", lambda _event: self.toggle_task())
+        self.finish_task_button = ttk.Button(
+            task_input, text="", command=self.finish_active_task
+        )
+        self.finish_task_button.pack(side="left", padx=(0, 7))
+        self.start_task_button = ttk.Button(
+            task_input, text="", style="Accent.TButton", command=self.toggle_task
+        )
+        self.start_task_button.pack(side="left")
+        self.recent_frame = tk.Frame(quick)
+        self.recent_frame.pack(fill="x", padx=12, pady=(2, 10))
+
+        lower = tk.Frame(page)
+        lower.pack(fill="both", expand=True, padx=25, pady=(0, 22))
+        lower.grid_columnconfigure(0, weight=3)
+        lower.grid_columnconfigure(1, weight=2)
+        lower.grid_rowconfigure(0, weight=1)
+        tasks_card = self._card(lower)
+        tasks_card.grid(row=0, column=0, sticky="nsew", padx=(0, 7))
+        self._section_heading(tasks_card, "tasks")
+        tree_frame = tk.Frame(tasks_card)
+        tree_frame.pack(fill="both", expand=True, padx=11, pady=(0, 4))
+        self.task_tree = ttk.Treeview(
+            tree_frame,
+            columns=("start", "end", "type", "description", "duration"),
+            show="headings",
+            selectmode="browse",
+        )
+        self.task_tree.pack(side="left", fill="both", expand=True)
+        scrollbar = ttk.Scrollbar(tree_frame, orient="vertical", command=self.task_tree.yview)
+        scrollbar.pack(side="right", fill="y")
+        self.task_tree.configure(yscrollcommand=scrollbar.set)
+        self.task_tree.bind("<Double-1>", lambda _event: self.edit_selected_task())
+        self.task_controls = tk.Frame(tasks_card)
+        self.task_controls.pack(fill="x", padx=11, pady=(4, 12))
+        self.manual_button = ttk.Button(
+            self.task_controls, text="", command=self.open_manual_task
+        )
+        self.manual_button.pack(side="left")
+        self.edit_button = ttk.Button(
+            self.task_controls, text="", command=self.edit_selected_task
+        )
+        self.edit_button.pack(side="right", padx=(4, 0))
+        self.resume_button = ttk.Button(
+            self.task_controls, text="", command=self.resume_selected_task
+        )
+        self.resume_button.pack(side="right", padx=4)
+        self.delete_button = ttk.Button(
+            self.task_controls, text="", style="Danger.TButton",
+            command=self.delete_selected_task,
+        )
+        self.delete_button.pack(side="right", padx=4)
+
+        distribution = self._card(lower)
+        distribution.grid(row=0, column=1, sticky="nsew", padx=(7, 0))
+        self._section_heading(distribution, "distribution")
+        self.personal_chart = tk.Canvas(distribution, height=230, highlightthickness=0)
+        self.personal_chart.pack(fill="x", padx=10)
+        self.personal_legend = tk.Frame(distribution)
+        self.personal_legend.pack(fill="x", padx=16, pady=(0, 14))
+
+    def _build_analytics_page(self) -> None:
+        page = self.page_frames["analytics"]
+        self._page_heading(page, "analytics")
+        filters = self._card(page)
+        filters.pack(fill="x", padx=25, pady=(0, 12))
+        self.period_var = tk.StringVar(value="today")
+        self.period_label = ttk.Label(filters, text=self.tr("period"))
+        self.period_label.pack(side="left", padx=(13, 6), pady=12)
+        self.period_box = ttk.Combobox(
+            filters,
+            textvariable=self.period_var,
+            state="readonly",
+            width=18,
+            values=("today", "week", "month", "last_month", "custom"),
+        )
+        self.period_box.pack(side="left", pady=10)
+        self.period_box.bind("<<ComboboxSelected>>", self.on_period_change)
+        self.analytics_user_var = tk.StringVar()
+        self.analytics_user_box = ttk.Combobox(
+            filters, textvariable=self.analytics_user_var, state="readonly", width=18
+        )
+        self.analytics_user_box.pack(side="left", padx=8, pady=10)
+        self.analytics_user_box.bind(
+            "<<ComboboxSelected>>", lambda _event: self.refresh_analytics()
+        )
+        self.custom_start_var = tk.StringVar(value=date.today().isoformat())
+        self.custom_end_var = tk.StringVar(value=date.today().isoformat())
+        self.custom_start_entry = ttk.Entry(filters, textvariable=self.custom_start_var, width=12)
+        self.custom_end_entry = ttk.Entry(filters, textvariable=self.custom_end_var, width=12)
+        self.custom_start_entry.pack(side="left", padx=4)
+        self.custom_end_entry.pack(side="left", padx=4)
+        self.custom_start_entry.bind("<Return>", lambda _event: self.refresh_analytics())
+        self.custom_end_entry.bind("<Return>", lambda _event: self.refresh_analytics())
+        export_frame = tk.Frame(page)
+        export_frame.pack(fill="x", padx=25, pady=(0, 10))
+        self.pdf_button = ttk.Button(export_frame, text="", command=self.save_pdf)
+        self.pdf_button.pack(side="right", padx=(5, 0))
+        self.csv_button = ttk.Button(export_frame, text="", command=self.save_csv)
+        self.csv_button.pack(side="right")
+
+        charts = tk.Frame(page)
+        charts.pack(fill="x", padx=25, pady=(0, 12))
+        charts.grid_columnconfigure(0, weight=1)
+        charts.grid_columnconfigure(1, weight=1)
+        donut_card = self._card(charts)
+        donut_card.grid(row=0, column=0, sticky="nsew", padx=(0, 7))
+        self._section_heading(donut_card, "type")
+        self.analytics_donut = tk.Canvas(donut_card, height=235, highlightthickness=0)
+        self.analytics_donut.pack(fill="x", padx=10)
+        bars_card = self._card(charts)
+        bars_card.grid(row=0, column=1, sticky="nsew", padx=(7, 0))
+        self._section_heading(bars_card, "worked")
+        self.daily_chart = tk.Canvas(bars_card, height=235, highlightthickness=0)
+        self.daily_chart.pack(fill="both", expand=True, padx=10, pady=8)
+
+        table_card = self._card(page)
+        table_card.pack(fill="both", expand=True, padx=25, pady=(0, 20))
+        self._section_heading(table_card, "analytics")
+        self.analytics_tree = ttk.Treeview(
+            table_card, columns=("type", "count", "hours", "percent"), show="headings"
+        )
+        self.analytics_tree.pack(fill="both", expand=True, padx=11, pady=(0, 12))
+
+    def _build_settings_page(self) -> None:
+        page = self.page_frames["settings"]
+        self._page_heading(page, "settings")
+        card = self._card(page)
+        card.pack(fill="x", padx=25, pady=(0, 12))
+        self._section_heading(card, "environment")
+        self.environment_label = ttk.Label(card, text="")
+        self.environment_label.pack(anchor="w", padx=15, pady=(0, 7))
+        self.path_label = ttk.Label(card, text="", wraplength=850)
+        self.path_label.pack(anchor="w", padx=15, pady=(0, 14))
+        actions = tk.Frame(card)
+        actions.pack(fill="x", padx=12, pady=(0, 12))
+        self.change_path_button = ttk.Button(actions, text="", command=self.change_data_path)
+        self.change_path_button.pack(side="left", padx=(0, 6))
+        self.open_folder_button = ttk.Button(actions, text="", command=self.open_data_folder)
+        self.open_folder_button.pack(side="left", padx=6)
+        self.import_button = ttk.Button(actions, text="", command=self.import_json)
+        self.import_button.pack(side="left", padx=6)
+
+        preferences = self._card(page)
+        preferences.pack(fill="x", padx=25, pady=12)
+        self._section_heading(preferences, "settings")
+        body = tk.Frame(preferences)
+        body.pack(fill="x", padx=15, pady=(0, 15))
+        self.language_label = ttk.Label(body, text=self.tr("language"))
+        self.language_label.grid(row=0, column=0, sticky="w", pady=5)
+        self.settings_language = ttk.Combobox(
+            body, state="readonly", width=12, values=("Català", "Español")
+        )
+        self.settings_language.current(0)
+        self.settings_language.grid(row=0, column=1, sticky="w", padx=15, pady=5)
+        self.settings_language.bind("<<ComboboxSelected>>", self.on_settings_language)
+        self.theme_label = ttk.Label(body, text=self.tr("theme"))
+        self.theme_label.grid(row=1, column=0, sticky="w", pady=5)
+        self.settings_theme = ttk.Combobox(
+            body, state="readonly", width=12,
+            values=(self.tr("system"), self.tr("light"), self.tr("dark")),
+        )
+        self.settings_theme.current(0)
+        self.settings_theme.grid(row=1, column=1, sticky="w", padx=15, pady=5)
+        self.settings_theme.bind("<<ComboboxSelected>>", self.on_settings_theme)
+
+    def _page_heading(self, page: tk.Frame, key: str) -> None:
+        heading = tk.Frame(page)
+        heading.pack(fill="x", padx=25, pady=(19, 13))
+        title_column = tk.Frame(heading)
+        title_column.pack(side="left")
+        heading_label = ttk.Label(title_column, text="", style="PageTitle.TLabel")
+        heading_label.pack(anchor="w")
+        self.heading_labels[key] = heading_label
+        if key == "today":
+            self.date_label = ttk.Label(title_column, text="", style="Muted.TLabel")
+            self.date_label.pack(anchor="w")
+            self.clock_label = ttk.Label(heading, text="", style="Clock.TLabel")
+            self.clock_label.pack(side="right")
+
+    def _card(self, parent) -> tk.Frame:
+        return tk.Frame(parent, padx=2, pady=2, highlightthickness=1)
+
+    def _section_heading(self, parent, key: str) -> None:
+        label = ttk.Label(parent, text=self.tr(key), style="CardTitle.TLabel")
+        self.section_labels.append((label, key))
+        label.pack(anchor="w", padx=14, pady=(12, 9))
+
+    def _metric(self, parent, key: str, column: int):
+        frame = tk.Frame(parent)
+        frame.grid(row=0, column=column, rowspan=2, sticky="w", padx=12)
+        ttk.Label(frame, text=self.tr(key), style="Muted.TLabel").pack(anchor="w")
+        value = ttk.Label(frame, text="0h 00m", style="Metric.TLabel")
+        value.pack(anchor="w")
+        return value
+
+    def show_view(self, name: str) -> None:
+        self.view = name
+        for frame in self.page_frames.values():
+            frame.pack_forget()
+        self.page_frames[name].pack(fill="both", expand=True)
+        self.set_heading(name)
+        for key, button in self.nav_buttons.items():
+            button.configure(
+                text=f"  {self.tr(key)}",
+                bg="#283247" if key == name else "#111827",
+                fg="white" if key == name else "#aab2c0",
+            )
+        if name == "analytics":
+            self.refresh_analytics()
+
+    def set_heading(self, name: str) -> None:
+        label = self.heading_labels.get(name)
+        if label:
+            label.configure(text=self.tr(name))
+
+    def apply_theme(self) -> None:
+        if self.theme == "dark":
+            self.dark = True
+        elif self.theme == "light":
+            self.dark = False
+        else:
+            self.dark = False
+        color = self.palette
+        self.root.configure(bg=color["window"])
+        self.shell.configure(bg=color["window"])
+        self.work_area.configure(bg=color["window"])
+        self.pages.configure(bg=color["window"])
+        self.topbar.configure(bg=color["surface"], highlightthickness=1, highlightbackground=color["border"])
+        self.sidebar.configure(bg="#111827")
+        self.nav_host.configure(bg="#111827")
+        for frame in self.page_frames.values():
+            frame.configure(bg=color["window"])
+        for widget in self.root.winfo_children():
+            self._apply_widget_theme(widget, color)
+        self.style.configure(
+            "TFrame", background=color["surface"]
+        )
+        self.style.configure(
+            "TLabel", background=color["surface"], foreground=color["text"]
+        )
+        self.style.configure(
+            "CardTitle.TLabel", background=color["surface"], foreground=color["text"],
+            font=("TkDefaultFont", 11, "bold"),
+        )
+        self.style.configure(
+            "PageTitle.TLabel", background=color["window"], foreground=color["text"],
+            font=("TkDefaultFont", 22, "bold"),
+        )
+        self.style.configure(
+            "Clock.TLabel", background=color["window"], foreground=color["muted"],
+            font=("TkDefaultFont", 17, "bold"),
+        )
+        self.style.configure(
+            "Muted.TLabel", background=color["surface"], foreground=color["muted"],
+            font=("TkDefaultFont", 9),
+        )
+        self.style.configure(
+            "Metric.TLabel", background=color["surface"], foreground=color["text"],
+            font=("TkDefaultFont", 17, "bold"),
+        )
+        self.style.configure(
+            "TButton", background=color["surface"], foreground=color["text"],
+            bordercolor=color["border"], padding=(9, 6),
+        )
+        self.style.map(
+            "TButton",
+            background=[("active", color["soft"]), ("disabled", color["surface"])],
+            foreground=[("disabled", color["muted"])],
+        )
+        self.style.configure(
+            "Accent.TButton", background=color["accent"], foreground=color["accent_text"],
+            bordercolor=color["accent"], padding=(10, 7),
+        )
+        self.style.map("Accent.TButton", background=[("active", color["accent"])])
+        self.style.configure(
+            "Danger.TButton", foreground=color["danger"], padding=(9, 6)
+        )
+        self.style.configure(
+            "TEntry", fieldbackground=color["surface"], foreground=color["text"],
+            bordercolor=color["border"], insertcolor=color["text"],
+        )
+        self.style.configure(
+            "TCombobox", fieldbackground=color["surface"], foreground=color["text"],
+            background=color["surface"], arrowcolor=color["text"],
+        )
+        self.style.map(
+            "TCombobox",
+            fieldbackground=[("readonly", color["surface"])],
+            foreground=[("readonly", color["text"])],
+        )
+        self.style.configure(
+            "Treeview", background=color["surface"], fieldbackground=color["surface"],
+            foreground=color["text"], rowheight=29, bordercolor=color["border"],
+        )
+        self.style.configure(
+            "Treeview.Heading", background=color["window"], foreground=color["muted"],
+            font=("TkDefaultFont", 9, "bold"),
+        )
+        self.style.map(
+            "Treeview", background=[("selected", color["soft"])],
+            foreground=[("selected", color["text"])],
+        )
+        self.refresh_canvases()
+
+    def _apply_widget_theme(self, widget, color: dict) -> None:
+        if isinstance(widget, tk.Canvas):
+            widget.configure(bg=color["canvas"])
+        elif isinstance(widget, tk.Frame) and widget not in (
+            self.sidebar, self.nav_host
+        ):
+            try:
+                widget.configure(bg=color["surface"], highlightbackground=color["border"])
+            except tk.TclError:
+                widget.configure(bg=color["surface"])
+        elif isinstance(widget, tk.Label) and widget.master not in (self.sidebar, self.nav_host):
+            widget.configure(bg=color["surface"], fg=color["text"])
+        elif isinstance(widget, tk.Button) and widget.master == self.nav_host:
+            return
+        for child in widget.winfo_children():
+            self._apply_widget_theme(child, color)
+
+    def toggle_theme(self) -> None:
+        self.theme = "light" if self.theme == "dark" else "dark"
+        self.apply_theme()
+        if hasattr(self, "settings_theme"):
+            self.settings_theme.current(2 if self.theme == "dark" else 1)
+
+    def on_settings_theme(self, _event=None) -> None:
+        selection = self.settings_theme.current()
+        self.theme = ("system", "light", "dark")[selection]
+        self.apply_theme()
+
+    def toggle_language(self) -> None:
+        self.language = "es" if self.language == "ca" else "ca"
+        self.refresh()
+
+    def on_settings_language(self, _event=None) -> None:
+        self.language = "ca" if self.settings_language.current() == 0 else "es"
+        self.refresh()
+
+    def on_profile_change(self, _event=None) -> None:
+        index = self.profile_box.current()
+        users = [user for user in self.data["usuaris"] if user.get("actiu")]
+        if 0 <= index < len(users):
+            self.current_user_id = users[index]["id"]
+            self.refresh()
+
+    def refresh(self) -> None:
+        self.language_button.configure(text=self.language.upper())
+        self.profile_box.configure(
+            values=[user["nom"] for user in self.data["usuaris"] if user.get("actiu")]
+        )
+        active_users = [user for user in self.data["usuaris"] if user.get("actiu")]
+        current_index = next(
+            (index for index, user in enumerate(active_users) if user["id"] == self.current_user_id),
+            0,
+        )
+        self.profile_box.current(current_index)
+        self.start_day_button.configure(text=f"▶  {self.tr('start_day')}")
+        self.pause_button.configure(text=self.tr("pause"))
+        self.finish_day_button.configure(text=f"✓  {self.tr('finish_day')}")
+        self.start_task_button.configure(text=f"▶  {self.tr('start_task')}")
+        self.finish_task_button.configure(text=f"✓  {self.tr('finish_task')}")
+        if not self.description_var.get() or self.description_var.get() == self.tr("description"):
+            self.description_var.set(self.tr("description"))
+            self.description_entry.bind("<FocusIn>", self._clear_description_placeholder)
+        self.manual_button.configure(text=f"+  {self.tr('manual')}")
+        self.edit_button.configure(text=self.tr("edit"))
+        self.resume_button.configure(text=self.tr("resume"))
+        self.delete_button.configure(text=self.tr("delete"))
+        self.pdf_button.configure(text=self.tr("export_pdf"))
+        self.csv_button.configure(text=self.tr("export_csv"))
+        self.change_path_button.configure(text=self.tr("change_file"))
+        self.open_folder_button.configure(text=self.tr("open_folder"))
+        self.import_button.configure(text=self.tr("import"))
+        self.environment_label.configure(
+            text=f"{self.tr('environment')}: {self.environment_name()}"
+        )
+        self.path_label.configure(text=f"{self.tr('data_file')}: {self.path}")
+        self.settings_language.current(0 if self.language == "ca" else 1)
+        self.settings_theme.configure(values=(self.tr("system"), self.tr("light"), self.tr("dark")))
+        self.settings_theme.current(("system", "light", "dark").index(self.theme))
+        self.period_label.configure(text=self.tr("period"))
+        self.language_label.configure(text=self.tr("language"))
+        self.theme_label.configure(text=self.tr("theme"))
+        for label, key in self.section_labels:
+            label.configure(text=self.tr(key))
+        self._refresh_analytics_user_choices()
+        self.refresh_today()
+        self.refresh_analytics()
+        self.refresh_canvases()
+        self.set_heading(self.view)
+
+    def _clear_description_placeholder(self, _event=None) -> None:
+        if self.description_var.get() == self.tr("description"):
+            self.description_var.set("")
+            self.description_entry.unbind("<FocusIn>")
+
+    def environment_name(self) -> str:
+        if sys.platform.startswith("win"):
+            return "Windows 11"
+        if sys.platform.startswith("linux"):
+            return "GNU/Linux"
+        return platform.system()
+
+    def today_journey(self) -> dict | None:
+        return next(
+            (
+                item for item in reversed(self.data["jornades"])
+                if item["usuariId"] == self.current_user_id and item["data"] == date.today().isoformat()
+            ),
+            None,
+        )
+
+    def today_tasks(self) -> list[dict]:
+        day_ids = {
+            day["id"] for day in self.data["jornades"]
+            if day["usuariId"] == self.current_user_id and day["data"] == date.today().isoformat()
+        }
+        return sorted(
+            (
+                task for task in self.data["tasques"]
+                if task["jornadaId"] in day_ids and task["usuariId"] == self.current_user_id
+            ),
+            key=lambda task: task.get("horaInici", ""),
+        )
+
+    def active_task(self) -> dict | None:
+        return next((task for task in self.today_tasks() if not task.get("horaFi")), None)
+
+    def duration(self, start: str, end: str | None) -> int:
+        return minutes_between(start, end or current_time())
+
+    def assigned_minutes(self) -> int:
+        return sum(
+            task.get("duradaMinuts", 0)
+            if task.get("horaFi")
+            else self.duration(task["horaInici"], None)
+            for task in self.today_tasks()
+        )
+
+    def worked_minutes(self) -> int:
+        day = self.today_journey()
+        if not day:
+            return 0
+        total = minutes_between(
+            day["horaIniciJornada"], day.get("horaFiJornada") or current_time()
+        )
+        paused = sum(
+            minutes_between(pause["inici"], pause.get("fi") or current_time())
+            for pause in day.get("pauses", [])
+        )
+        return max(0, total - paused)
+
+    def refresh_today(self, dynamic_only: bool = False) -> None:
+        day = self.today_journey()
+        statuses = {
+            None: "status_none",
+            "en_curs": "status_running",
+            "en_pausa": "status_pause",
+            "finalitzada": "status_done",
+        }
+        self.journey_status.configure(text=self.tr(statuses.get(day.get("estat") if day else None)))
+        self.journey_time.configure(
+            text=f"{day['horaIniciJornada']} — {day.get('horaFiJornada') or current_time()}"
+            if day
+            else "--:-- — --:--"
+        )
+        self.worked_value.configure(text=format_duration(self.worked_minutes()))
+        self.assigned_value.configure(text=format_duration(self.assigned_minutes()))
+        if day and day["estat"] != "finalitzada":
+            self.start_day_button.state(["disabled"])
+            if day["estat"] == "finalitzada":
+                self.pause_button.state(["disabled"])
+                self.finish_day_button.state(["disabled"])
+            else:
+                self.pause_button.state(["!disabled"])
+                self.finish_day_button.state(["!disabled"])
+            self.pause_button.configure(
+                text=self.tr("resume") if day["estat"] == "en_pausa" else self.tr("pause")
+            )
+        else:
+            self.start_day_button.state(["!disabled"])
+            self.pause_button.state(["disabled"])
+            self.finish_day_button.state(["disabled"])
+        self.start_task_button.state(
+            ["!disabled"] if day and day["estat"] == "en_curs" else ["disabled"]
+        )
+        self.finish_task_button.state(
+            ["!disabled"] if self.active_task() else ["disabled"]
+        )
+        if dynamic_only:
+            self._render_task_tree()
+            self._render_personal_chart()
+            return
+        self._render_type_picker()
+        self._render_task_tree()
+        self._render_recent_tasks()
+        self._render_personal_chart()
+
+    def _render_type_picker(self) -> None:
+        for child in self.type_picker.winfo_children():
+            child.destroy()
+        types = [item for item in self.data["tipusTasques"] if item.get("actiu")]
+        for index, task_type in enumerate(types):
+            name = task_type["nomEs" if self.language == "es" else "nomCa"]
+            selected = task_type["id"] == self.selected_type_id
+            button = tk.Button(
+                self.type_picker,
+                text=f"●  {name}",
+                anchor="w",
+                relief="solid" if selected else "flat",
+                borderwidth=1 if selected else 0,
+                padx=10,
+                pady=8,
+                fg=task_type["color"] if selected else self.palette["text"],
+                bg=self.palette["soft"] if selected else self.palette["surface"],
+                activebackground=self.palette["soft"],
+                command=lambda item=task_type: self.select_type(item["id"]),
+            )
+            button.grid(row=index // 3, column=index % 3, sticky="ew", padx=4, pady=3)
+            self.type_picker.grid_columnconfigure(index % 3, weight=1)
+
+    def select_type(self, type_id: str) -> None:
+        self.selected_type_id = type_id
+        self._render_type_picker()
+
+    def _render_task_tree(self) -> None:
+        types = {item["id"]: item for item in self.data["tipusTasques"]}
+        for item in self.task_tree.get_children():
+            self.task_tree.delete(item)
+        columns = (
+            ("start", self.tr("start"), 70),
+            ("end", self.tr("end"), 70),
+            ("type", self.tr("type"), 135),
+            ("description", self.tr("description_label"), 230),
+            ("duration", self.tr("worked"), 90),
+        )
+        for column, title, width in columns:
+            self.task_tree.heading(column, text=title)
+            self.task_tree.column(column, width=width, minwidth=55, stretch=column == "description")
+        for task in self.today_tasks():
+            task_type = types.get(task["tipusTascaId"], {})
+            type_name = task_type.get("nomEs" if self.language == "es" else "nomCa", "")
+            self.task_tree.insert(
+                "",
+                "end",
+                iid=task["id"],
+                values=(
+                    task["horaInici"],
+                    task.get("horaFi") or current_time(),
+                    type_name,
+                    task.get("descripcio", ""),
+                    format_duration(
+                        task.get("duradaMinuts", 0)
+                        if task.get("horaFi")
+                        else self.duration(task["horaInici"], None)
+                    ),
+                ),
+            )
+
+    def _render_recent_tasks(self) -> None:
+        for child in self.recent_frame.winfo_children():
+            child.destroy()
+        tk.Label(
+            self.recent_frame, text=f"{self.tr('quick')}:", bg=self.palette["surface"],
+            fg=self.palette["muted"], font=("TkDefaultFont", 9),
+        ).pack(side="left", padx=(2, 7))
+        recent = []
+        seen = set()
+        for task in reversed(self.today_tasks()):
+            key = (task["tipusTascaId"], task.get("descripcio", ""))
+            if key not in seen:
+                recent.append(task)
+                seen.add(key)
+            if len(recent) == 3:
+                break
+        for task in recent:
+            tk.Button(
+                self.recent_frame,
+                text=task.get("descripcio", ""),
+                relief="flat",
+                padx=9,
+                pady=4,
+                bg=self.palette["soft"],
+                fg=self.palette["text"],
+                command=lambda item=task: self.resume_task(item),
+            ).pack(side="left", padx=3)
+
+    def _render_personal_chart(self) -> None:
+        self.personal_chart.delete("all")
+        self.personal_legend.destroy()
+        self.personal_legend = tk.Frame(self.personal_chart.master)
+        self.personal_legend.pack(fill="x", padx=16, pady=(0, 14))
+        self._draw_donut(self.personal_chart, self._today_distribution(), 0.9)
+        for task_type, minutes, percent in self._today_distribution():
+            row = tk.Frame(self.personal_legend, bg=self.palette["surface"])
+            row.pack(fill="x", pady=2)
+            tk.Label(row, text="●", fg=task_type["color"], bg=self.palette["surface"]).pack(side="left")
+            tk.Label(
+                row,
+                text=task_type["nomEs" if self.language == "es" else "nomCa"],
+                fg=self.palette["text"], bg=self.palette["surface"],
+            ).pack(side="left", padx=6)
+            tk.Label(row, text=f"{percent}% · {format_duration(minutes)}", fg=self.palette["muted"], bg=self.palette["surface"]).pack(side="right")
+
+    def _today_distribution(self) -> list[tuple[dict, int, int]]:
+        tasks = self.today_tasks()
+        total = sum(
+            task.get("duradaMinuts", 0) if task.get("horaFi") else self.duration(task["horaInici"], None)
+            for task in tasks
+        )
+        result = []
+        for task_type in self.data["tipusTasques"]:
+            minutes = sum(
+                task.get("duradaMinuts", 0) if task.get("horaFi") else self.duration(task["horaInici"], None)
+                for task in tasks if task["tipusTascaId"] == task_type["id"]
+            )
+            if minutes:
+                result.append((task_type, minutes, round(minutes / total * 100) if total else 0))
+        return result
+
+    def _draw_donut(self, canvas: tk.Canvas, values: list[tuple], total_hours: float) -> None:
+        canvas.delete("all")
+        canvas.update_idletasks()
+        width = max(canvas.winfo_width(), 220)
+        size = min(165, width - 28)
+        x0 = (width - size) / 2
+        y0 = 8
+        x1 = x0 + size
+        y1 = y0 + size
+        total = sum(value[1] for value in values)
+        if total:
+            start = 90
+            for task_type, minutes, _percent in values:
+                extent = minutes / total * 360
+                canvas.create_arc(
+                    x0, y0, x1, y1, start=start, extent=-extent,
+                    fill=task_type["color"], outline="", style="pieslice",
+                )
+                start -= extent
+        else:
+            canvas.create_oval(x0, y0, x1, y1, fill=self.palette["border"], outline="")
+        inset = size * 0.31
+        canvas.create_oval(
+            x0 + inset, y0 + inset, x1 - inset, y1 - inset,
+            fill=self.palette["canvas"], outline=self.palette["canvas"],
+        )
+        canvas.create_text(
+            width / 2, y0 + size / 2,
+            text=f"{total_hours:.1f}h", fill=self.palette["text"],
+            font=("TkDefaultFont", 16, "bold"),
+        )
+        canvas.create_text(
+            width / 2, y0 + size / 2 + 23,
+            text=self.tr("assigned"), fill=self.palette["muted"],
+            font=("TkDefaultFont", 8),
+        )
+
+    def _render_daily_chart(self, values: list[tuple[str, float]]) -> None:
+        canvas = self.daily_chart
+        canvas.delete("all")
+        canvas.update_idletasks()
+        width = max(canvas.winfo_width(), 280)
+        height = max(canvas.winfo_height(), 180)
+        margin_left, margin_bottom, margin_top = 34, 30, 12
+        chart_h = height - margin_bottom - margin_top
+        chart_w = width - margin_left - 12
+        maximum = max((value for _, value in values), default=1) or 1
+        for index in range(4):
+            y = margin_top + chart_h * index / 3
+            canvas.create_line(margin_left, y, width - 8, y, fill=self.palette["border"])
+            canvas.create_text(
+                margin_left - 7, y, text=f"{maximum * (3 - index) / 3:.0f}",
+                fill=self.palette["muted"], anchor="e", font=("TkDefaultFont", 8),
+            )
+        if not values:
+            return
+        slot = chart_w / len(values)
+        bar_width = min(34, slot * 0.55)
+        for index, (label, value) in enumerate(values):
+            bar_h = chart_h * value / maximum
+            center = margin_left + slot * (index + 0.5)
+            canvas.create_rectangle(
+                center - bar_width / 2, margin_top + chart_h - bar_h,
+                center + bar_width / 2, margin_top + chart_h,
+                fill=self.palette["accent"], outline="",
+            )
+            canvas.create_text(
+                center, height - 12, text=label, fill=self.palette["muted"],
+                font=("TkDefaultFont", 8),
+            )
+
+    def refresh_canvases(self) -> None:
+        if hasattr(self, "personal_chart"):
+            self._render_personal_chart()
+        if hasattr(self, "analytics_donut"):
+            self._draw_donut(self.analytics_donut, self.analytics_type_data(), self.analytics_total() / 60)
+        if hasattr(self, "daily_chart"):
+            self._render_daily_chart(self.analytics_daily_data())
+
+    def start_journey(self) -> None:
+        existing = self.today_journey()
+        if existing and existing["estat"] != "finalitzada":
+            return
+        self.data["jornades"].append(
+            {
+                "id": new_id("jd"),
+                "usuariId": self.current_user_id,
+                "data": date.today().isoformat(),
+                "horaIniciJornada": current_time(),
+                "horaFiJornada": None,
+                "pauses": [],
+                "estat": "en_curs",
+            }
+        )
+        self.persist()
+
+    def toggle_pause(self) -> None:
+        day = self.today_journey()
+        if not day or day["estat"] == "finalitzada":
+            return
+        if day["estat"] == "en_pausa":
+            for pause in reversed(day.get("pauses", [])):
+                if not pause.get("fi"):
+                    pause["fi"] = current_time()
+                    break
+            day["estat"] = "en_curs"
+        else:
+            day.setdefault("pauses", []).append({"inici": current_time(), "fi": None})
+            day["estat"] = "en_pausa"
+        self.persist()
+
+    def finish_journey(self) -> None:
+        day = self.today_journey()
+        if not day or day["estat"] == "finalitzada":
+            return
+        now = current_time()
+        day["horaFiJornada"] = now
+        day["estat"] = "finalitzada"
+        for pause in day.get("pauses", []):
+            if not pause.get("fi"):
+                pause["fi"] = now
+        for task in self.today_tasks():
+            if not task.get("horaFi"):
+                task["horaFi"] = now
+                task["duradaMinuts"] = self.duration(task["horaInici"], now)
+        self.persist()
+
+    def toggle_task(self) -> None:
+        active = self.active_task()
+        if active:
+            active["horaFi"] = current_time()
+            active["duradaMinuts"] = self.duration(active["horaInici"], active["horaFi"])
+            self.persist()
+            return
+        day = self.today_journey()
+        if not day or day["estat"] != "en_curs":
+            messagebox.showinfo("RegHor", self.tr("start_first"), parent=self.root)
+            return
+        description = self.description_var.get().strip()
+        if description == self.tr("description"):
+            description = ""
+        self.data["tasques"].append(
+            {
+                "id": new_id("task"),
+                "usuariId": self.current_user_id,
+                "jornadaId": day["id"],
+                "tipusTascaId": self.selected_type_id,
+                "horaInici": current_time(),
+                "horaFi": None,
+                "duradaMinuts": 0,
+                "descripcio": description or self._type_name(self.selected_type_id),
+            }
+        )
+        self.description_var.set("")
+        self.persist()
+
+    def finish_active_task(self) -> None:
+        active = self.active_task()
+        if not active:
+            return
+        active["horaFi"] = current_time()
+        active["duradaMinuts"] = self.duration(active["horaInici"], active["horaFi"])
+        self.persist()
+
+    def _type_name(self, type_id: str) -> str:
+        task_type = next((item for item in self.data["tipusTasques"] if item["id"] == type_id), {})
+        return task_type.get("nomEs" if self.language == "es" else "nomCa", "")
+
+    def selected_task(self) -> dict | None:
+        selection = self.task_tree.selection()
+        if not selection:
+            messagebox.showinfo("RegHor", self.tr("select_task"), parent=self.root)
             return None
+        task_id = selection[0]
+        return next((task for task in self.data["tasques"] if task["id"] == task_id), None)
+
+    def delete_selected_task(self) -> None:
+        task = self.selected_task()
+        if not task:
+            return
+        if messagebox.askyesno("RegHor", self.tr("confirm_delete"), parent=self.root):
+            self.data["tasques"] = [item for item in self.data["tasques"] if item["id"] != task["id"]]
+            self.persist()
+
+    def resume_selected_task(self) -> None:
+        task = self.selected_task()
+        if task:
+            self.resume_task(task)
+
+    def resume_task(self, task: dict) -> None:
+        self.selected_type_id = task["tipusTascaId"]
+        self.description_var.set(task.get("descripcio", ""))
+        self._render_type_picker()
+        self.toggle_task()
+
+    def open_manual_task(self) -> None:
+        if not self.today_journey():
+            messagebox.showinfo("RegHor", self.tr("start_first"), parent=self.root)
+            return
+        self.open_task_editor()
+
+    def edit_selected_task(self) -> None:
+        task = self.selected_task()
+        if task:
+            self.open_task_editor(task)
+
+    def open_task_editor(self, task: dict | None = None) -> None:
+        dialog = tk.Toplevel(self.root)
+        dialog.title(self.tr("edit") if task else self.tr("manual"))
+        dialog.transient(self.root)
+        dialog.grab_set()
+        dialog.resizable(False, False)
+        frame = ttk.Frame(dialog, padding=18)
+        frame.pack(fill="both", expand=True)
+        type_names = [self._type_name(item["id"]) for item in self.data["tipusTasques"]]
+        type_var = tk.StringVar(value=self._type_name(task["tipusTascaId"]) if task else type_names[0])
+        desc_var = tk.StringVar(value=task.get("descripcio", "") if task else "")
+        start_var = tk.StringVar(value=task.get("horaInici", "09:00") if task else "09:00")
+        end_var = tk.StringVar(value=task.get("horaFi") or current_time() if task else "10:00")
+        labels = (("type", type_var), ("description_label", desc_var), ("start", start_var), ("end", end_var))
+        for row, (key, variable) in enumerate(labels):
+            ttk.Label(frame, text=self.tr(key)).grid(row=row, column=0, sticky="w", padx=(0, 12), pady=6)
+            if key == "type":
+                widget = ttk.Combobox(frame, textvariable=variable, values=type_names, state="readonly", width=34)
+            else:
+                widget = ttk.Entry(frame, textvariable=variable, width=37)
+            widget.grid(row=row, column=1, sticky="ew", pady=6)
+        buttons = ttk.Frame(frame)
+        buttons.grid(row=len(labels), column=0, columnspan=2, sticky="e", pady=(12, 0))
+
+        def save_task() -> None:
+            try:
+                datetime.strptime(start_var.get(), "%H:%M")
+                datetime.strptime(end_var.get(), "%H:%M")
+            except ValueError:
+                messagebox.showerror("RegHor", "L'hora ha de tenir el format HH:MM.", parent=dialog)
+                return
+            selected_type = next(
+                (item for item in self.data["tipusTasques"] if self._type_name(item["id"]) == type_var.get()),
+                self.data["tipusTasques"][0],
+            )
+            if task:
+                task.update(
+                    {
+                        "tipusTascaId": selected_type["id"],
+                        "descripcio": desc_var.get().strip(),
+                        "horaInici": start_var.get(),
+                        "horaFi": end_var.get(),
+                        "duradaMinuts": minutes_between(start_var.get(), end_var.get()),
+                    }
+                )
+            else:
+                day = self.today_journey()
+                self.data["tasques"].append(
+                    {
+                        "id": new_id("task"),
+                        "usuariId": self.current_user_id,
+                        "jornadaId": day["id"],
+                        "tipusTascaId": selected_type["id"],
+                        "horaInici": start_var.get(),
+                        "horaFi": end_var.get(),
+                        "duradaMinuts": minutes_between(start_var.get(), end_var.get()),
+                        "descripcio": desc_var.get().strip() or self._type_name(selected_type["id"]),
+                    }
+                )
+            dialog.destroy()
+            self.persist()
+
+        ttk.Button(buttons, text=self.tr("cancel"), command=dialog.destroy).pack(side="right", padx=4)
+        ttk.Button(buttons, text=self.tr("save"), style="Accent.TButton", command=save_task).pack(side="right", padx=4)
+        dialog.wait_visibility()
+        dialog.focus_set()
+
+    def _refresh_analytics_user_choices(self) -> None:
+        if not hasattr(self, "analytics_user_box"):
+            return
+        users = [self.tr("all_team")] + [user["nom"] for user in self.data["usuaris"] if user.get("actiu")]
+        self.analytics_user_box.configure(values=users)
+        if self.analytics_user_var.get() not in users:
+            self.analytics_user_var.set(self.tr("all_team") if self.user["rol"] == "admin" else self.user["nom"])
+        self.analytics_user_box.configure(state="readonly" if self.user["rol"] == "admin" else "disabled")
+        if self.user["rol"] != "admin":
+            self.analytics_user_var.set(self.user["nom"])
+        self.period_box.configure(
+            values=(self.tr("today"), self.tr("week"), self.tr("month"), self.tr("last_month"), self.tr("custom"))
+        )
+        self.period_box.current(("today", "week", "month", "last_month", "custom").index(self.period_key))
+
+    def _analytics_range(self) -> tuple[date, date]:
+        period = self.period_key
+        today = date.today()
+        if period == "week":
+            return today - timedelta(days=6), today
+        if period == "month":
+            return today.replace(day=1), today
+        if period == "last_month":
+            first_this_month = today.replace(day=1)
+            last_previous_month = first_this_month - timedelta(days=1)
+            return last_previous_month.replace(day=1), last_previous_month
+        if period == "custom":
+            try:
+                start = date.fromisoformat(self.custom_start_var.get())
+                end = date.fromisoformat(self.custom_end_var.get())
+                return min(start, end), max(start, end)
+            except ValueError:
+                return today, today
+        return today, today
+
+    def on_period_change(self, _event=None) -> None:
+        keys = ("today", "week", "month", "last_month", "custom")
+        index = self.period_box.current()
+        if 0 <= index < len(keys):
+            self.period_key = keys[index]
+        self.refresh_analytics()
+
+    def analytics_entries(self) -> list[dict]:
+        start, end = self._analytics_range()
+        selected_user = self.analytics_user_var.get()
+        users_by_name = {
+            item["nom"]: item["id"] for item in self.data["usuaris"] if item.get("actiu")
+        }
+        user_id = users_by_name.get(selected_user)
+        journeys = [
+            item for item in self.data["jornades"]
+            if start.isoformat() <= item["data"] <= end.isoformat()
+            and (user_id is None or item["usuariId"] == user_id)
+        ]
+        journey_ids = {item["id"] for item in journeys}
+        return [item for item in self.data["tasques"] if item["jornadaId"] in journey_ids]
+
+    def analytics_type_data(self) -> list[tuple[dict, int, int]]:
+        entries = self.analytics_entries()
+        total = sum(
+            item.get("duradaMinuts", 0)
+            if item.get("horaFi")
+            else self.duration(item["horaInici"], None)
+            for item in entries
+        )
+        result = []
+        for task_type in self.data["tipusTasques"]:
+            minutes = sum(
+                item.get("duradaMinuts", 0)
+                if item.get("horaFi")
+                else self.duration(item["horaInici"], None)
+                for item in entries
+                if item["tipusTascaId"] == task_type["id"]
+            )
+            if minutes:
+                result.append((task_type, minutes, round(minutes / total * 100) if total else 0))
+        return result
+
+    def analytics_total(self) -> int:
+        return sum(item[1] for item in self.analytics_type_data())
+
+    def analytics_daily_data(self) -> list[tuple[str, float]]:
+        entries = self.analytics_entries()
+        journeys = {item["id"]: item for item in self.data["jornades"]}
+        grouped = {}
+        for task in entries:
+            day = journeys.get(task["jornadaId"], {}).get("data")
+            if day:
+                minutes = task.get("duradaMinuts", 0) if task.get("horaFi") else self.duration(task["horaInici"], None)
+                grouped[day] = grouped.get(day, 0) + minutes
+        return [(key[5:], value / 60) for key, value in sorted(grouped.items())]
+
+    def refresh_analytics(self) -> None:
+        if not hasattr(self, "analytics_tree"):
+            return
+        self._refresh_analytics_user_choices()
+        for label, key in self.section_labels:
+            label.configure(text=self.tr(key))
+        for item in self.analytics_tree.get_children():
+            self.analytics_tree.delete(item)
+        type_names = {"type": self.tr("type"), "count": self.tr("count"), "hours": self.tr("hours"), "percent": self.tr("percent")}
+        for column, title in type_names.items():
+            self.analytics_tree.heading(column, text=title)
+            self.analytics_tree.column(column, width=145, anchor="w")
+        entries = self.analytics_entries()
+        totals = {task_type["id"]: 0 for task_type in self.data["tipusTasques"]}
+        counts = {task_type["id"]: 0 for task_type in self.data["tipusTasques"]}
+        for task in entries:
+            totals[task["tipusTascaId"]] = totals.get(task["tipusTascaId"], 0) + (
+                task.get("duradaMinuts", 0)
+                if task.get("horaFi")
+                else self.duration(task["horaInici"], None)
+            )
+            counts[task["tipusTascaId"]] = counts.get(task["tipusTascaId"], 0) + 1
+        total = sum(totals.values())
+        for task_type in self.data["tipusTasques"]:
+            minutes = totals.get(task_type["id"], 0)
+            if minutes:
+                self.analytics_tree.insert(
+                    "",
+                    "end",
+                    values=(
+                        task_type["nomEs" if self.language == "es" else "nomCa"],
+                        counts[task_type["id"]],
+                        f"{minutes / 60:.2f}",
+                        f"{round(minutes / total * 100) if total else 0}%",
+                    ),
+                )
+        self._draw_donut(self.analytics_donut, self.analytics_type_data(), total / 60)
+        self._render_daily_chart(self.analytics_daily_data())
+
+    def persist(self) -> None:
+        atomic_save(self.data, self.path)
+        self.refresh()
+
+    def change_data_path(self) -> None:
+        selected = filedialog.asksaveasfilename(
+            parent=self.root,
+            title=self.tr("change_file"),
+            initialfile=FILE_NAME,
+            defaultextension=".json",
+            filetypes=(("RegHor JSON", "*.json"),),
+        )
+        if not selected:
+            return
+        new_path = Path(selected)
+        if new_path.resolve() != self.path.resolve():
+            if new_path.exists():
+                if not messagebox.askyesno(
+                    "RegHor",
+                    f"{new_path} ja existeix. Vols substituir-lo amb les dades actuals?",
+                    parent=self.root,
+                ):
+                    return
+            self.path = new_path
+            atomic_save(self.data, self.path)
+            self.refresh()
+
+    def open_data_folder(self) -> None:
+        folder = str(self.path.parent)
+        try:
+            if sys.platform.startswith("win"):
+                os.startfile(folder)
+            elif sys.platform == "darwin":
+                subprocess.Popen(["open", folder])
+            else:
+                subprocess.Popen(["xdg-open", folder])
+        except OSError as error:
+            messagebox.showerror("RegHor", str(error), parent=self.root)
+
+    def import_json(self) -> None:
+        selected = filedialog.askopenfilename(
+            parent=self.root,
+            title=self.tr("import"),
+            filetypes=(("RegHor JSON", "*.json"), ("JSON", "*.json")),
+        )
+        if not selected:
+            return
+        try:
+            with open(selected, "r", encoding="utf-8-sig") as handle:
+                incoming = json.load(handle)
+            self.data = merge_data(self.data, incoming)
+            self.persist()
+        except (OSError, json.JSONDecodeError, KeyError, TypeError, ValueError) as error:
+            messagebox.showerror(self.tr("invalid_json"), str(error), parent=self.root)
+
+    def save_csv(self) -> None:
+        selected = filedialog.asksaveasfilename(
+            parent=self.root, defaultextension=".csv",
+            initialfile=f"reghor-{date.today().isoformat()}.csv",
+            filetypes=(("CSV", "*.csv"),),
+        )
+        if not selected:
+            return
+        export_csv({**self.data, "tasques": self.analytics_entries()}, selected, self.language)
+        messagebox.showinfo("RegHor", self.tr("file_saved"), parent=self.root)
+
+    def save_pdf(self) -> None:
+        selected = filedialog.asksaveasfilename(
+            parent=self.root, defaultextension=".pdf",
+            initialfile=f"reghor-{date.today().isoformat()}.pdf",
+            filetypes=(("PDF", "*.pdf"),),
+        )
+        if not selected:
+            return
+        report_data = {**self.data, "tasques": self.analytics_entries()}
+        try:
+            export_pdf(report_data, selected, self.tr("report_title"), self.language)
+        except ImportError:
+            messagebox.showerror(
+                "RegHor",
+                "Cal instal·lar reportlab: python -m pip install -r requirements.txt",
+                parent=self.root,
+            )
+            return
+        messagebox.showinfo("RegHor", self.tr("file_saved"), parent=self.root)
+
+    def tick(self) -> None:
+        now = datetime.now()
+        if hasattr(self, "clock_label"):
+            self.clock_label.configure(text=now.strftime("%H:%M:%S"))
+        if hasattr(self, "date_label"):
+            weekdays = (
+                ("dilluns", "dimarts", "dimecres", "dijous", "divendres", "dissabte", "diumenge")
+                if self.language == "ca"
+                else ("lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo")
+            )
+            months = (
+                ("gener", "febrer", "març", "abril", "maig", "juny", "juliol", "agost", "setembre", "octubre", "novembre", "desembre")
+                if self.language == "ca"
+                else ("enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre")
+            )
+            self.date_label.configure(
+                text=f"{weekdays[now.weekday()].capitalize()}, {now.day} {months[now.month - 1]}"
+            )
+        if self.view == "today":
+            self.refresh_today(dynamic_only=True)
+        self.root.after(1000, self.tick)
+
+
+def main() -> None:
+    root = tk.Tk()
+    RegHorApp(root)
+    root.mainloop()
 
 
 if __name__ == "__main__":
-    port = int(os.environ.get("REGHOR_PORT", "5000"))
-    os.environ["REGHOR_DESKTOP"] = "1"
-    try:
-        import webview
-        window = webview.create_window("RegHor", f"http://127.0.0.1:{port}", js_api=NativeApi(), width=1280, height=820, min_size=(360, 600))
-
-        def start_server():
-            app.run(host="127.0.0.1", port=port, threaded=True, use_reloader=False)
-
-        import threading
-        threading.Thread(target=start_server, daemon=True).start()
-        webview.start()
-    except Exception:
-        app.run(host="127.0.0.1", port=port, debug=False)
+    main()

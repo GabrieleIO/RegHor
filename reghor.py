@@ -1,0 +1,325 @@
+import csv
+import json
+import os
+import platform
+import tempfile
+from datetime import date, datetime, timedelta
+from pathlib import Path
+
+APP_NAME = "RegHor"
+FILE_NAME = "reghor-dades.json"
+
+
+def default_data_path() -> Path:
+    if os.name == "nt":
+        root = Path(os.environ.get("APPDATA", Path.home() / "AppData" / "Roaming"))
+        return root / APP_NAME / FILE_NAME
+    root = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local" / "share"))
+    return root / "reghor" / FILE_NAME
+
+
+def current_time() -> str:
+    return datetime.now().strftime("%H:%M")
+
+
+def minutes_between(start: str, end: str | None) -> int:
+    if not start or not end:
+        return 0
+    start_minutes = sum(int(part) * factor for part, factor in zip(start.split(":"), (60, 1)))
+    end_minutes = sum(int(part) * factor for part, factor in zip(end.split(":"), (60, 1)))
+    if end_minutes < start_minutes:
+        end_minutes += 24 * 60
+    return end_minutes - start_minutes
+
+
+def seed_data(today: date | None = None) -> dict:
+    today = today or date.today()
+    users = [
+        {"id": "u-ana", "nom": "Ana Martí", "rol": "admin", "colorAvatar": "#7c3aed", "actiu": True},
+        {"id": "u-pau", "nom": "Pau Soler", "rol": "usuari", "colorAvatar": "#0ea5a4", "actiu": True},
+    ]
+    task_types = [
+        {"id": "tt-desenvol", "nomCa": "Desenvolupament", "nomEs": "Desarrollo", "color": "#6c5ce7", "actiu": True},
+        {"id": "tt-reunio", "nomCa": "Reunions", "nomEs": "Reuniones", "color": "#ec4899", "actiu": True},
+        {"id": "tt-suport", "nomCa": "Suport", "nomEs": "Soporte", "color": "#f59e0b", "actiu": True},
+        {"id": "tt-doc", "nomCa": "Documentació", "nomEs": "Documentación", "color": "#22c55e", "actiu": True},
+        {"id": "tt-admin", "nomCa": "Administració", "nomEs": "Administración", "color": "#64748b", "actiu": True},
+    ]
+    descriptions = [
+        "Implementació de funcionalitats",
+        "Revisió i coordinació",
+        "Atenció i resolució",
+        "Informe i documentació",
+    ]
+    journeys = []
+    tasks = []
+    for user_index, user in enumerate(users):
+        for day_index in range(7):
+            work_date = today - timedelta(days=day_index)
+            journey_id = f"jd-{user['id']}-{day_index}"
+            journeys.append(
+                {
+                    "id": journey_id,
+                    "usuariId": user["id"],
+                    "data": work_date.isoformat(),
+                    "horaIniciJornada": "08:45" if day_index == 0 else "09:00",
+                    "horaFiJornada": "17:30",
+                    "pauses": [
+                        {
+                            "inici": "13:15",
+                            "fi": "13:45",
+                        }
+                    ],
+                    "estat": "finalitzada",
+                }
+            )
+            for task_index, description in enumerate(descriptions):
+                hour = 9 + task_index * 2
+                minute = (day_index * 7 + user_index * 13) % 60
+                start = f"{hour:02d}:{minute:02d}"
+                end = f"{hour + 1:02d}:{(minute + 35) % 60:02d}"
+                tasks.append(
+                    {
+                        "id": f"task-{user['id']}-{day_index}-{task_index}",
+                        "usuariId": user["id"],
+                        "jornadaId": journey_id,
+                        "tipusTascaId": task_types[
+                            (task_index + day_index + user_index) % len(task_types)
+                        ]["id"],
+                        "horaInici": start,
+                        "horaFi": end,
+                        "duradaMinuts": 65
+                        + ((task_index * 15 + day_index * 5) % 45),
+                        "descripcio": description,
+                    }
+                )
+    return {
+        "versio": "1.0",
+        "sistemaUltimaModificacio": platform.system(),
+        "ultimaActualitzacio": datetime.now().isoformat(),
+        "usuaris": users,
+        "tipusTasques": task_types,
+        "jornades": journeys,
+        "tasques": tasks,
+    }
+
+
+def atomic_save(data: dict, path: Path | str | None = None) -> Path:
+    target = Path(path) if path else default_data_path()
+    target.parent.mkdir(parents=True, exist_ok=True)
+    data["ultimaActualitzacio"] = datetime.now().isoformat()
+    descriptor, temporary_name = tempfile.mkstemp(
+        prefix=f".{target.name}.", suffix=".tmp", dir=target.parent
+    )
+    temporary = Path(temporary_name)
+    try:
+        with os.fdopen(descriptor, "w", encoding="utf-8", newline="\n") as handle:
+            json.dump(data, handle, ensure_ascii=False, indent=2)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(temporary, target)
+    except Exception:
+        temporary.unlink(missing_ok=True)
+        raise
+    return target
+
+
+def load_data(path: Path | str | None = None) -> dict:
+    target = Path(path) if path else default_data_path()
+    if not target.exists():
+        return seed_data()
+    with target.open("r", encoding="utf-8") as handle:
+        data = json.load(handle)
+    if not isinstance(data, dict) or not all(
+        isinstance(data.get(key), list)
+        for key in ("usuaris", "tipusTasques", "jornades", "tasques")
+    ):
+        raise ValueError(f"El fitxer de dades no té un format RegHor vàlid: {target}")
+    return data
+
+
+def merge_data(base: dict, incoming: dict) -> dict:
+    merged = dict(base)
+    for key in ("usuaris", "tipusTasques", "jornades", "tasques"):
+        items = {item["id"]: item for item in base.get(key, [])}
+        items.update({item["id"]: item for item in incoming.get(key, [])})
+        merged[key] = list(items.values())
+    merged["sistemaUltimaModificacio"] = incoming.get(
+        "sistemaUltimaModificacio", platform.system()
+    )
+    merged["ultimaActualitzacio"] = datetime.now().isoformat()
+    return merged
+
+
+def export_csv(data: dict, target: Path | str, language: str = "ca") -> Path:
+    path = Path(target)
+    types = {item["id"]: item for item in data["tipusTasques"]}
+    users = {item["id"]: item for item in data["usuaris"]}
+    journeys = {item["id"]: item for item in data["jornades"]}
+    with path.open("w", encoding="utf-8-sig", newline="") as handle:
+        writer = csv.writer(handle, delimiter=";")
+        writer.writerow(
+            ["Usuari", "Data", "Hora inici", "Hora fi", "Durada (min)", "Tipus", "Descripció"]
+        )
+        for task in data["tasques"]:
+            journey = journeys.get(task["jornadaId"], {})
+            task_type = types.get(task["tipusTascaId"], {})
+            type_name = task_type.get("nomEs" if language == "es" else "nomCa", "")
+            writer.writerow(
+                [
+                    users.get(task["usuariId"], {}).get("nom", ""),
+                    journey.get("data", ""),
+                    task.get("horaInici", ""),
+                    task.get("horaFi") or "",
+                    task.get("duradaMinuts", 0),
+                    type_name,
+                    task.get("descripcio", ""),
+                ]
+            )
+    return path
+
+
+def export_pdf(data: dict, target: Path | str, title: str, language: str = "ca") -> Path:
+    from reportlab.lib import colors
+    from reportlab.lib.pagesizes import A4
+    from reportlab.lib.styles import getSampleStyleSheet
+    from reportlab.lib.units import mm
+    from reportlab.graphics.charts.piecharts import Pie
+    from reportlab.graphics.shapes import Drawing
+    from reportlab.platypus import (
+        Paragraph,
+        SimpleDocTemplate,
+        Spacer,
+        Table,
+        TableStyle,
+    )
+
+    path = Path(target)
+    styles = getSampleStyleSheet()
+    styles["Title"].textColor = colors.HexColor("#5949c8")
+    users = {item["id"]: item for item in data["usuaris"]}
+    types = {item["id"]: item for item in data["tipusTasques"]}
+    journeys = {item["id"]: item for item in data["jornades"]}
+    totals = {}
+    counts = {}
+    for task in data["tasques"]:
+        minutes = task.get("duradaMinuts", 0)
+        if not task.get("horaFi"):
+            minutes = minutes_between(task.get("horaInici", ""), current_time())
+        type_id = task["tipusTascaId"]
+        totals[type_id] = totals.get(type_id, 0) + minutes
+        counts[type_id] = counts.get(type_id, 0) + 1
+    total_minutes = sum(totals.values())
+    summary_rows = [
+        ["Tipus" if language == "ca" else "Tipo", "Hores", "Tasques", "%"]
+    ]
+    chart_types = []
+    for task_type in data["tipusTasques"]:
+        minutes = totals.get(task_type["id"], 0)
+        if not minutes:
+            continue
+        name = task_type.get("nomEs" if language == "es" else "nomCa", "")
+        percentage = round(minutes / total_minutes * 100) if total_minutes else 0
+        summary_rows.append(
+            [name, f"{minutes / 60:.2f}", str(counts[task_type["id"]]), f"{percentage}%"]
+        )
+        chart_types.append((task_type, minutes))
+
+    chart = Drawing(178 * mm, 55 * mm)
+    if chart_types:
+        pie = Pie()
+        pie.x = 64 * mm
+        pie.y = 2 * mm
+        pie.width = 52 * mm
+        pie.height = 52 * mm
+        pie.data = [minutes for _task_type, minutes in chart_types]
+        pie.labels = ["" for _task_type, _minutes in chart_types]
+        pie.slices.strokeWidth = 0
+        for index, (task_type, _minutes) in enumerate(chart_types):
+            pie.slices[index].fillColor = colors.HexColor(task_type["color"])
+        chart.add(pie)
+
+    rows = [
+        ["Usuari", "Data", "Inici", "Fi", "Minuts", "Tipus", "Descripció"]
+        if language == "ca"
+        else ["Usuario", "Fecha", "Inicio", "Fin", "Minutos", "Tipo", "Descripción"]
+    ]
+    for task in data["tasques"]:
+        journey = journeys.get(task["jornadaId"], {})
+        task_type = types.get(task["tipusTascaId"], {})
+        type_name = task_type.get("nomEs" if language == "es" else "nomCa", "")
+        rows.append(
+            [
+                users.get(task["usuariId"], {}).get("nom", ""),
+                journey.get("data", ""),
+                task.get("horaInici", ""),
+                task.get("horaFi") or "—",
+                str(task.get("duradaMinuts", 0)),
+                type_name,
+                task.get("descripcio", ""),
+            ]
+        )
+    story = [
+        Paragraph("RegHor", styles["Title"]),
+        Paragraph(title, styles["Heading2"]),
+        Paragraph(
+            f"{'Generat' if language == 'ca' else 'Generado'}: "
+            f"{datetime.now().strftime('%Y-%m-%d %H:%M')}",
+            styles["Normal"],
+        ),
+        Spacer(1, 8 * mm),
+        Paragraph("Distribució per tipus" if language == "ca" else "Distribución por tipo", styles["Heading3"]),
+        chart,
+        Table(
+            summary_rows,
+            repeatRows=1,
+            colWidths=[72 * mm, 30 * mm, 30 * mm, 30 * mm],
+            style=TableStyle(
+                [
+                    ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#5949c8")),
+                    ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+                    ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+                    ("FONTSIZE", (0, 0), (-1, -1), 8),
+                    ("GRID", (0, 0), (-1, -1), 0.3, colors.HexColor("#d8dce5")),
+                    ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor("#f5f6fa")]),
+                    ("PADDING", (0, 0), (-1, -1), 5),
+                ]
+            ),
+        ),
+        Spacer(1, 7 * mm),
+        Paragraph("Detall de tasques" if language == "ca" else "Detalle de tareas", styles["Heading3"]),
+    ]
+    table = Table(
+        rows,
+        repeatRows=1,
+        colWidths=[width * mm for width in (22, 20, 15, 15, 18, 30, 58)],
+    )
+    table.setStyle(
+        TableStyle(
+            [
+                ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#5949c8")),
+                ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+                ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+                ("FONTSIZE", (0, 0), (-1, -1), 7),
+                ("LEADING", (0, 0), (-1, -1), 9),
+                ("GRID", (0, 0), (-1, -1), 0.3, colors.HexColor("#d8dce5")),
+                ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor("#f5f6fa")]),
+                ("VALIGN", (0, 0), (-1, -1), "TOP"),
+                ("LEFTPADDING", (0, 0), (-1, -1), 4),
+                ("RIGHTPADDING", (0, 0), (-1, -1), 4),
+                ("TOPPADDING", (0, 0), (-1, -1), 4),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
+            ]
+        )
+    )
+    story.append(table)
+    SimpleDocTemplate(
+        str(path),
+        pagesize=A4,
+        rightMargin=12 * mm,
+        leftMargin=12 * mm,
+        topMargin=14 * mm,
+        bottomMargin=14 * mm,
+        title=title,
+    ).build(story)
+    return path
