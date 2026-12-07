@@ -1,3 +1,5 @@
+import base64
+import io
 import json
 import os
 import platform
@@ -10,20 +12,26 @@ from pathlib import Path
 from tkinter import colorchooser
 from tkinter import filedialog, messagebox, ttk
 
+from PIL import Image, ImageOps, ImageTk
+
 from reghor import (
     FILE_NAME,
     atomic_save,
     current_time,
     default_data_path,
     delete_task_type,
+    employee_summary,
     export_csv,
     export_pdf,
     load_data,
     merge_data,
     minutes_between,
     recent_task_groups,
+    save_user_profile,
     save_task_type,
+    set_user_active,
     seed_data,
+    user_display_name,
     PomodoroTimer,
 )
 
@@ -35,9 +43,9 @@ LANG = {
         "about_purpose_title": "Propòsit",
         "about_purpose": "Ajuda a saber quan treballes, en què inverteixes el temps i com es reparteix la feina. Les dades es desen localment en un fitxer JSON que pots canviar o compartir.",
         "about_features_title": "Funcions principals",
-        "about_features": "• Jornades i tasques: controla el temps efectiu, les pauses i les activitats; les tasques es poden editar, reprendre o eliminar.\n• Categories i recents: organitza activitats i consulta el temps acumulat per categoria i descripció.\n• Analítica i informes: consulta gràfics per període o membre i exporta CSV/PDF.\n• Temporitzador Pomodoro: alterna 25 minuts de focus amb pauses de 5 minuts; després de quatre cicles, fes una pausa llarga. Pots ajustar-ne la durada a Configuració.\n• Temps pendent: la vista Avui avisa del temps treballat que encara no s'ha imputat a cap tasca.\n• Dades i preferències: importa i fusiona JSON, canvia'n la ubicació, l'idioma o el tema.",
+        "about_features": "• Jornades i tasques: controla el temps efectiu, les pauses i les activitats; els colors dels botons indiquen l'estat i la pausa parpelleja en vermell. Les tasques es poden editar, reprendre o eliminar.\n• Usuaris i empleats: gestiona perfils amb fotografia i dades personals; l'adreça i l'aniversari es poden ocultar dels resums.\n• Categories i recents: organitza activitats i consulta el temps acumulat per categoria i descripció.\n• Analítica i informes: consulta gràfics per període o membre, ordena les tasques i exporta CSV/PDF amb llegenda de colors.\n• Temporitzador Pomodoro: alterna 25 minuts de focus amb pauses de 5 minuts; després de quatre cicles, fes una pausa llarga. Pots ajustar-ne la durada a Configuració.\n• Temps pendent: la vista Avui avisa del temps treballat que encara no s'ha imputat a cap tasca.\n• Dades i preferències: importa i fusiona JSON, canvia'n la ubicació, l'idioma o el tema.",
         "about_guide_title": "Guia ràpida",
-        "about_guide": "1. Tria el perfil a Avui o a la barra d'Analítica.\n2. Inicia la jornada i després una tasca; quan acabis, finalitza la tasca i, al final del dia, la jornada.\n3. Per fer Pomodoro, inicia una tasca i prem «Iniciar focus». En acabar els 25 minuts, descansa; el temporitzador et guiarà en les pauses curtes i llargues.\n4. A «Tasques d'avui», selecciona una fila per editar-la, reprendre-la o eliminar-la. «Recents» mostra el temps acumulat.\n5. L'avís de temps pendent compara el temps treballat amb el temps imputat.\n6. A «Analítica», selecciona membre i període i exporta CSV/PDF. A «Configuració», ajusta categories, Pomodoro i el fitxer de dades.\nDreceres: Ctrl+1 Avui · Ctrl+2 Analítica · Ctrl+3 Configuració · Ctrl+Maj+P pausa/reprèn Pomodoro.",
+        "about_guide": "1. Tria el perfil a Avui o a la barra d'Analítica.\n2. Inicia la jornada i després una tasca; quan acabis, finalitza la tasca i, al final del dia, la jornada.\n3. Per fer Pomodoro, inicia una tasca i prem «Iniciar focus». En acabar els 25 minuts, descansa; el temporitzador et guiarà en les pauses curtes i llargues.\n4. A «Tasques d'avui», selecciona una fila per editar-la, reprendre-la o eliminar-la. «Recents» mostra el temps acumulat.\n5. L'avís de temps pendent compara el temps treballat amb el temps imputat.\n6. A «Analítica», selecciona membre i període, ordena les tasques fent clic als encapçalaments i exporta CSV/PDF.\n7. A «Configuració», gestiona empleats, categories, Pomodoro i el fitxer de dades. Els empleats arxivats conserven l'historial.\nDreceres: Ctrl+1 Avui · Ctrl+2 Analítica · Ctrl+3 Configuració · Ctrl+Maj+P pausa/reprèn Pomodoro.",
         "close": "Tancar",
         "person": "Persona", "start_date": "Inici", "end_date": "Fi",
         "csv_short": "CSV", "pdf_short": "PDF",
@@ -91,6 +99,29 @@ LANG = {
         "start_first": "Inicia la jornada abans de registrar tasques.",
         "task_active": "Finalitza la tasca actual abans de reprendre'n una altra.",
         "member": "Membre", "date": "Data", "time": "Hora",
+        "employees": "Usuaris i empleats", "new_employee": "Nou empleat",
+        "employee_privacy_notice": "Les dades personals i les fotografies es desen sense xifrar al fitxer JSON local. Protegeix-ne l'accés; ocultar-les al resum no les esborra del fitxer.",
+        "legend": "Llegenda",
+        "edit_employee": "Editar perfil", "delete_employee": "Arxivar",
+        "restore_employee": "Restaurar", "first_name": "Nom",
+        "surnames": "Cognoms", "address": "Adreça", "birthday": "Aniversari",
+        "birthday_input": "Aniversari (AAAA-MM-DD)",
+        "photo": "Fotografia", "choose_photo": "Triar fotografia",
+        "clear_photo": "Treure fotografia",
+        "show_address": "Mostrar adreça al resum", "show_birthday": "Mostrar aniversari al resum",
+        "active": "Actiu", "archived": "Arxivat", "employee_summary": "Resum",
+        "employee_status": "Estat",
+        "summary_by_type": "Temps per categoria", "summary_tasks": "tasques",
+        "summary_worked": "Temps treballat", "summary_hidden": "Dades personals ocultes",
+        "confirm_archive_employee": "Arxivar aquest empleat? Es conservaran jornades i tasques.",
+        "confirm_restore_employee": "Restaurar aquest empleat?",
+        "invalid_photo": "No s'ha pogut llegir la fotografia. Tria una imatge PNG, JPEG, GIF o WebP.",
+        "photo_invalid_stored": "La fotografia desada no es pot llegir.",
+        "open_pdf": "Vols obrir el PDF que s'acaba de crear?",
+        "confirm_save_pdf": "Vols desar l'informe PDF en aquesta ubicació?",
+        "confirm_overwrite_pdf": "El fitxer ja existeix. Vols sobreescriure'l?",
+        "pdf_open_error": "No s'ha pogut obrir el PDF",
+        "task_sort": "Prem el títol d'una columna per ordenar-la.",
     },
     "es": {
         "today": "Hoy", "analytics": "Analítica", "settings": "Configuración",
@@ -99,9 +130,9 @@ LANG = {
         "about_purpose_title": "Propósito",
         "about_purpose": "Ayuda a saber cuándo trabajas, en qué inviertes el tiempo y cómo se reparte el trabajo. Los datos se guardan localmente en un archivo JSON que puedes cambiar o compartir.",
         "about_features_title": "Funciones principales",
-        "about_features": "• Jornadas y tareas: controla el tiempo efectivo, las pausas y las actividades; las tareas se pueden editar, reanudar o eliminar.\n• Categorías y recientes: organiza actividades y consulta el tiempo acumulado por categoría y descripción.\n• Analítica e informes: consulta gráficos por periodo o miembro y exporta CSV/PDF.\n• Temporizador Pomodoro: alterna 25 minutos de concentración con pausas de 5 minutos; después de cuatro ciclos, haz una pausa larga. Puedes ajustar la duración en Configuración.\n• Tiempo pendiente: la vista Hoy avisa del tiempo trabajado que todavía no se ha imputado a ninguna tarea.\n• Datos y preferencias: importa y fusiona JSON, cambia su ubicación, el idioma o el tema.",
+        "about_features": "• Jornadas y tareas: controla el tiempo efectivo, las pausas y las actividades; los colores de los botones indican el estado y la pausa parpadea en rojo. Las tareas se pueden editar, reanudar o eliminar.\n• Usuarios y empleados: gestiona perfiles con fotografía y datos personales; la dirección y el cumpleaños se pueden ocultar de los resúmenes.\n• Categorías y recientes: organiza actividades y consulta el tiempo acumulado por categoría y descripción.\n• Analítica e informes: consulta gráficos por periodo o miembro, ordena las tareas y exporta CSV/PDF con leyenda de colores.\n• Temporizador Pomodoro: alterna 25 minutos de concentración con pausas de 5 minutos; después de cuatro ciclos, haz una pausa larga. Puedes ajustar la duración en Configuración.\n• Tiempo pendiente: la vista Hoy avisa del tiempo trabajado que todavía no se ha imputado a ninguna tarea.\n• Datos y preferencias: importa y fusiona JSON, cambia su ubicación, el idioma o el tema.",
         "about_guide_title": "Guía rápida",
-        "about_guide": "1. Elige el perfil en Hoy o en la barra de Analítica.\n2. Inicia la jornada y después una tarea; al terminar, finaliza la tarea y, al acabar el día, la jornada.\n3. Para usar Pomodoro, inicia una tarea y pulsa «Iniciar foco». Al terminar los 25 minutos, descansa; el temporizador te guiará con las pausas cortas y largas.\n4. En «Tareas de hoy», selecciona una fila para editarla, reanudarla o eliminarla. «Recientes» muestra el tiempo acumulado.\n5. El aviso de tiempo pendiente compara el tiempo trabajado con el imputado.\n6. En «Analítica», selecciona miembro y periodo y exporta CSV/PDF. En «Configuración», ajusta categorías, Pomodoro y el archivo de datos.\nAtajos: Ctrl+1 Hoy · Ctrl+2 Analítica · Ctrl+3 Configuración · Ctrl+Mayús+P pausa/reanuda Pomodoro.",
+        "about_guide": "1. Elige el perfil en Hoy o en la barra de Analítica.\n2. Inicia la jornada y después una tarea; al terminar, finaliza la tarea y, al acabar el día, la jornada.\n3. Para usar Pomodoro, inicia una tarea y pulsa «Iniciar foco». Al terminar los 25 minutos, descansa; el temporizador te guiará con las pausas cortas y largas.\n4. En «Tareas de hoy», selecciona una fila para editarla, reanudarla o eliminarla. «Recientes» muestra el tiempo acumulado.\n5. El aviso de tiempo pendiente compara el tiempo trabajado con el imputado.\n6. En «Analítica», selecciona miembro y periodo, ordena las tareas pulsando los encabezados y exporta CSV/PDF.\n7. En «Configuración», gestiona empleados, categorías, Pomodoro y el archivo de datos. Los empleados archivados conservan su historial.\nAtajos: Ctrl+1 Hoy · Ctrl+2 Analítica · Ctrl+3 Configuración · Ctrl+Mayús+P pausa/reanuda Pomodoro.",
         "close": "Cerrar",
         "person": "Persona", "start_date": "Inicio", "end_date": "Fin",
         "csv_short": "CSV", "pdf_short": "PDF",
@@ -155,6 +186,29 @@ LANG = {
         "start_first": "Inicia la jornada antes de registrar tareas.",
         "task_active": "Finaliza la tarea actual antes de reanudar otra.",
         "member": "Miembro", "date": "Fecha", "time": "Hora",
+        "employees": "Usuarios y empleados", "new_employee": "Nuevo empleado",
+        "employee_privacy_notice": "Los datos personales y las fotografías se guardan sin cifrar en el archivo JSON local. Protege su acceso; ocultarlos del resumen no los elimina del archivo.",
+        "legend": "Leyenda",
+        "edit_employee": "Editar perfil", "delete_employee": "Archivar",
+        "restore_employee": "Restaurar", "first_name": "Nombre",
+        "surnames": "Apellidos", "address": "Dirección", "birthday": "Cumpleaños",
+        "birthday_input": "Cumpleaños (AAAA-MM-DD)",
+        "photo": "Fotografía", "choose_photo": "Elegir fotografía",
+        "clear_photo": "Quitar fotografía",
+        "show_address": "Mostrar dirección en el resumen", "show_birthday": "Mostrar cumpleaños en el resumen",
+        "active": "Activo", "archived": "Archivado", "employee_summary": "Resumen",
+        "employee_status": "Estado",
+        "summary_by_type": "Tiempo por categoría", "summary_tasks": "tareas",
+        "summary_worked": "Tiempo trabajado", "summary_hidden": "Datos personales ocultos",
+        "confirm_archive_employee": "¿Archivar este empleado? Se conservarán jornadas y tareas.",
+        "confirm_restore_employee": "¿Restaurar este empleado?",
+        "invalid_photo": "No se pudo leer la fotografía. Elige una imagen PNG, JPEG, GIF o WebP.",
+        "photo_invalid_stored": "No se puede leer la fotografía guardada.",
+        "open_pdf": "¿Quieres abrir el PDF que se acaba de crear?",
+        "confirm_save_pdf": "¿Quieres guardar el informe PDF en esta ubicación?",
+        "confirm_overwrite_pdf": "El archivo ya existe. ¿Quieres sobrescribirlo?",
+        "pdf_open_error": "No se pudo abrir el PDF",
+        "task_sort": "Pulsa el título de una columna para ordenarla.",
     },
 }
 
@@ -218,8 +272,14 @@ class RegHorApp:
         self.selected_type_id = self.data["tipusTasques"][0]["id"]
         self.view = "today"
         self.period_key = "today"
+        self.task_sort_column = None
+        self.task_sort_descending = False
+        self.journey_visual_state = None
+        self.pause_blink_after_id = None
+        self.pause_blink_phase = False
         self.heading_labels = {}
         self.section_labels = []
+        self.analytics_user_by_label = {}
         self.root.title("RegHor · Registre horari i de tasques")
         self.root.geometry("1220x820")
         self.root.minsize(760, 620)
@@ -376,13 +436,15 @@ class RegHorApp:
         actions = tk.Frame(journey)
         actions.grid(row=0, column=3, rowspan=4, sticky="e", padx=12)
         self.start_day_button = ttk.Button(
-            actions, text="", style="Accent.TButton", command=self.start_journey
+            actions, text="", style="JourneyStart.TButton", command=self.start_journey
         )
         self.start_day_button.pack(side="left", padx=3)
-        self.pause_button = ttk.Button(actions, text="", command=self.toggle_pause)
+        self.pause_button = ttk.Button(
+            actions, text="", style="JourneyPause.TButton", command=self.toggle_pause
+        )
         self.pause_button.pack(side="left", padx=3)
         self.finish_day_button = ttk.Button(
-            actions, text="", style="Danger.TButton", command=self.finish_journey
+            actions, text="", style="JourneyFinish.TButton", command=self.finish_journey
         )
         self.finish_day_button.pack(side="left", padx=3)
 
@@ -550,6 +612,9 @@ class RegHorApp:
         self._section_heading(donut_card, "type")
         self.analytics_donut = tk.Canvas(donut_card, height=235, highlightthickness=0)
         self.analytics_donut.pack(fill="x", padx=10)
+        self._section_heading(donut_card, "legend")
+        self.analytics_legend = tk.Frame(donut_card)
+        self.analytics_legend.pack(fill="x", padx=14, pady=(0, 12))
         bars_card = self._card(charts)
         bars_card.grid(row=0, column=1, sticky="nsew", padx=(7, 0))
         self._section_heading(bars_card, "worked")
@@ -567,6 +632,61 @@ class RegHorApp:
     def _build_settings_page(self) -> None:
         page = self.page_contents["settings"]
         self._page_heading(page, "settings")
+        employees = self._card(page)
+        employees.pack(fill="x", expand=False, padx=25, pady=(0, 13))
+        self._section_heading(employees, "employees")
+        employee_content = tk.Frame(employees)
+        employee_content.pack(fill="x", padx=12, pady=(0, 12))
+        employee_content.grid_columnconfigure(0, weight=3)
+        employee_content.grid_columnconfigure(2, weight=2)
+        self.employee_tree = ttk.Treeview(
+            employee_content,
+            columns=("name", "status", "worked", "tasks"),
+            show="headings",
+            height=5,
+            selectmode="browse",
+        )
+        self.employee_tree.grid(row=0, column=0, sticky="nsew")
+        employee_scroll = ttk.Scrollbar(
+            employee_content, orient="vertical", command=self.employee_tree.yview
+        )
+        employee_scroll.grid(row=0, column=1, sticky="ns")
+        self.employee_tree.configure(yscrollcommand=employee_scroll.set)
+        self.employee_tree.bind("<<TreeviewSelect>>", self.refresh_employee_summary)
+        self.employee_tree.bind("<Double-1>", lambda _event: self.edit_employee())
+        employee_detail = tk.Frame(employee_content)
+        employee_detail.grid(row=0, column=2, sticky="nsew", padx=(12, 0))
+        self.employee_photo_label = ttk.Label(employee_detail, wraplength=110)
+        self.employee_photo_label.pack(anchor="w", pady=(2, 6))
+        self.employee_summary_label = ttk.Label(
+            employee_detail, text="", justify="left", wraplength=310
+        )
+        self.employee_summary_label.pack(anchor="w", fill="x")
+        employee_controls = tk.Frame(employee_content)
+        employee_controls.grid(row=0, column=3, sticky="ns", padx=(10, 0))
+        self.new_employee_button = ttk.Button(
+            employee_controls, text="", command=self.create_employee
+        )
+        self.new_employee_button.pack(fill="x", pady=(0, 5))
+        self.edit_employee_button = ttk.Button(
+            employee_controls, text="", command=self.edit_employee
+        )
+        self.edit_employee_button.pack(fill="x", pady=5)
+        self.toggle_employee_button = ttk.Button(
+            employee_controls, text="", command=self.toggle_employee_active
+        )
+        self.toggle_employee_button.pack(fill="x", pady=5)
+        self.employee_privacy_label = ttk.Label(
+            employee_content,
+            text=self.tr("employee_privacy_notice"),
+            style="Muted.TLabel",
+            wraplength=850,
+            justify="left",
+        )
+        self.employee_privacy_label.grid(
+            row=1, column=0, columnspan=4, sticky="w", pady=(8, 0)
+        )
+
         categories = self._card(page)
         categories.pack(fill="x", expand=False, padx=25, pady=(0, 13))
         self._section_heading(categories, "categories")
@@ -881,6 +1001,15 @@ class RegHorApp:
         self.style.configure(
             "Danger.TButton", foreground=color["danger"], padding=(9, 6)
         )
+        self._set_journey_button_style(
+            "JourneyStart.TButton", color["accent"], color["accent_text"]
+        )
+        self._set_journey_button_style(
+            "JourneyPause.TButton", color["soft"], color["text"]
+        )
+        self._set_journey_button_style(
+            "JourneyFinish.TButton", color["danger"], color["accent_text"]
+        )
         self.style.configure(
             "TEntry", fieldbackground=color["surface"], foreground=color["text"],
             bordercolor=color["border"], insertcolor=color["text"],
@@ -920,6 +1049,70 @@ class RegHorApp:
             bordercolor=color["border"],
         )
         self.refresh_canvases()
+        self._sync_journey_button_colors(self.today_journey(), force=True)
+
+    def _set_journey_button_style(self, style_name: str, background: str, foreground: str) -> None:
+        self.style.configure(
+            style_name,
+            background=background,
+            foreground=foreground,
+            bordercolor=background,
+            padding=(10, 7),
+        )
+        self.style.map(
+            style_name,
+            background=[("active", background), ("disabled", background)],
+            foreground=[("active", foreground), ("disabled", foreground)],
+        )
+
+    def _sync_journey_button_colors(self, day: dict | None, force: bool = False) -> None:
+        status = day.get("estat") if day else None
+        visual_state = "paused" if status == "en_pausa" else (
+            "running" if status == "en_curs" else "idle"
+        )
+        if visual_state == self.journey_visual_state and not force:
+            return
+        if self.pause_blink_after_id is not None:
+            self.root.after_cancel(self.pause_blink_after_id)
+            self.pause_blink_after_id = None
+        self.journey_visual_state = visual_state
+        self.pause_blink_phase = False
+        color = self.palette
+        if visual_state == "paused":
+            paused_background = color["soft"]
+            self._set_journey_button_style(
+                "JourneyStart.TButton", paused_background, color["text"]
+            )
+            self._set_journey_button_style(
+                "JourneyFinish.TButton", paused_background, color["text"]
+            )
+            self._blink_pause_button()
+            return
+        if visual_state == "running":
+            start_background, finish_background = color["danger"], color["accent"]
+            start_foreground, finish_foreground = color["accent_text"], color["accent_text"]
+        else:
+            start_background, finish_background = color["accent"], color["danger"]
+            start_foreground, finish_foreground = color["accent_text"], color["accent_text"]
+        self._set_journey_button_style(
+            "JourneyStart.TButton", start_background, start_foreground
+        )
+        self._set_journey_button_style(
+            "JourneyPause.TButton", color["soft"], color["text"]
+        )
+        self._set_journey_button_style(
+            "JourneyFinish.TButton", finish_background, finish_foreground
+        )
+
+    def _blink_pause_button(self) -> None:
+        if self.journey_visual_state != "paused":
+            return
+        self.pause_blink_phase = not self.pause_blink_phase
+        background = "#b91c1c" if self.pause_blink_phase else "#ef4444"
+        self._set_journey_button_style(
+            "JourneyPause.TButton", background, "#ffffff"
+        )
+        self.pause_blink_after_id = self.root.after(500, self._blink_pause_button)
 
     def _apply_widget_theme(self, widget, color: dict) -> None:
         if isinstance(widget, tk.Canvas):
@@ -971,9 +1164,14 @@ class RegHorApp:
     def refresh(self) -> None:
         self.language_button.configure(text=self.language.upper())
         self.profile_box.configure(
-            values=[user["nom"] for user in self.data["usuaris"] if user.get("actiu")]
+            values=[
+                user_display_name(user)
+                for user in self.data["usuaris"] if user.get("actiu")
+            ]
         )
         active_users = [user for user in self.data["usuaris"] if user.get("actiu")]
+        if not any(user["id"] == self.current_user_id for user in active_users):
+            self.current_user_id = active_users[0]["id"]
         current_index = next(
             (index for index, user in enumerate(active_users) if user["id"] == self.current_user_id),
             0,
@@ -999,6 +1197,9 @@ class RegHorApp:
         self.new_category_button.configure(text=f"+  {self.tr('new_category')}")
         self.edit_category_button.configure(text=self.tr("edit_category"))
         self.delete_category_button.configure(text=self.tr("delete_category"))
+        self.new_employee_button.configure(text=f"+  {self.tr('new_employee')}")
+        self.edit_employee_button.configure(text=self.tr("edit_employee"))
+        self.employee_privacy_label.configure(text=self.tr("employee_privacy_notice"))
         self.environment_label.configure(
             text=f"{self.tr('environment')}: {self.environment_name()}"
         )
@@ -1025,6 +1226,7 @@ class RegHorApp:
         self._refresh_analytics_user_choices()
         self.refresh_today()
         self.refresh_categories()
+        self.refresh_employees()
         self.refresh_analytics()
         self.refresh_canvases()
         self.set_heading(self.view)
@@ -1148,6 +1350,7 @@ class RegHorApp:
         self.finish_task_button.state(
             ["!disabled"] if self.active_task() else ["disabled"]
         )
+        self._sync_journey_button_colors(day)
         if dynamic_only:
             self._render_task_tree()
             self._render_recent_tasks()
@@ -1189,6 +1392,8 @@ class RegHorApp:
 
     def _render_task_tree(self) -> None:
         types = {item["id"]: item for item in self.data["tipusTasques"]}
+        selected = self.task_tree.selection()
+        selected_id = selected[0] if selected else None
         for item in self.task_tree.get_children():
             self.task_tree.delete(item)
         columns = (
@@ -1199,9 +1404,37 @@ class RegHorApp:
             ("duration", self.tr("worked"), 90),
         )
         for column, title, width in columns:
-            self.task_tree.heading(column, text=title)
+            indicator = ""
+            if self.task_sort_column == column:
+                indicator = " ↓" if self.task_sort_descending else " ↑"
+            self.task_tree.heading(
+                column,
+                text=f"{title}{indicator}",
+                command=lambda selected=column: self.sort_today_tasks(selected),
+            )
             self.task_tree.column(column, width=width, minwidth=55, stretch=column == "description")
-        for task in self.today_tasks():
+        tasks = self.today_tasks()
+        if self.task_sort_column:
+            type_names = {
+                type_id: item.get("nomEs" if self.language == "es" else "nomCa", "")
+                for type_id, item in types.items()
+            }
+            sort_keys = {
+                "start": lambda task: task.get("horaInici", ""),
+                "end": lambda task: task.get("horaFi") or current_time(),
+                "type": lambda task: type_names.get(task["tipusTascaId"], "").casefold(),
+                "description": lambda task: task.get("descripcio", "").casefold(),
+                "duration": lambda task: (
+                    task.get("duradaMinuts", 0)
+                    if task.get("horaFi")
+                    else self.duration(task["horaInici"], None)
+                ),
+            }
+            tasks.sort(
+                key=sort_keys[self.task_sort_column],
+                reverse=self.task_sort_descending,
+            )
+        for task in tasks:
             task_type = types.get(task["tipusTascaId"], {})
             type_name = task_type.get("nomEs" if self.language == "es" else "nomCa", "")
             self.task_tree.insert(
@@ -1220,6 +1453,17 @@ class RegHorApp:
                     ),
                 ),
             )
+        if selected_id and self.task_tree.exists(selected_id):
+            self.task_tree.selection_set(selected_id)
+            self.task_tree.focus(selected_id)
+
+    def sort_today_tasks(self, column: str) -> None:
+        if self.task_sort_column == column:
+            self.task_sort_descending = not self.task_sort_descending
+        else:
+            self.task_sort_column = column
+            self.task_sort_descending = False
+        self._render_task_tree()
 
     def _render_recent_tasks(self) -> None:
         for child in self.recent_frame.winfo_children():
@@ -1275,7 +1519,13 @@ class RegHorApp:
                 result.append((task_type, minutes, round(minutes / total * 100) if total else 0))
         return result
 
-    def _draw_donut(self, canvas: tk.Canvas, values: list[tuple], total_hours: float) -> None:
+    def _draw_donut(
+        self,
+        canvas: tk.Canvas,
+        values: list[tuple],
+        total_hours: float,
+        center_caption: bool = True,
+    ) -> None:
         canvas.delete("all")
         canvas.update_idletasks()
         width = max(canvas.winfo_width(), 220)
@@ -1306,11 +1556,12 @@ class RegHorApp:
             text=f"{total_hours:.1f}h", fill=self.palette["text"],
             font=("TkDefaultFont", 16, "bold"),
         )
-        canvas.create_text(
-            width / 2, y0 + size / 2 + 23,
-            text=self.tr("assigned"), fill=self.palette["muted"],
-            font=("TkDefaultFont", 8),
-        )
+        if center_caption:
+            canvas.create_text(
+                width / 2, y0 + size / 2 + 23,
+                text=self.tr("assigned"), fill=self.palette["muted"],
+                font=("TkDefaultFont", 8),
+            )
 
     def _render_daily_chart(self, values: list[tuple[str, float]]) -> None:
         canvas = self.daily_chart
@@ -1350,7 +1601,12 @@ class RegHorApp:
         if hasattr(self, "personal_chart"):
             self._render_personal_chart()
         if hasattr(self, "analytics_donut"):
-            self._draw_donut(self.analytics_donut, self.analytics_type_data(), self.analytics_total() / 60)
+            self._draw_donut(
+                self.analytics_donut,
+                self.analytics_type_data(),
+                self.analytics_total() / 60,
+                center_caption=False,
+            )
         if hasattr(self, "daily_chart"):
             self._render_daily_chart(self.analytics_daily_data())
 
@@ -1754,6 +2010,278 @@ class RegHorApp:
         dialog.wait_visibility()
         dialog.focus_set()
 
+    def refresh_employees(self) -> None:
+        if not hasattr(self, "employee_tree"):
+            return
+        selected = getattr(self, "_employee_focus_id", None)
+        if selected is None and self.employee_tree.selection():
+            selected = self.employee_tree.selection()[0]
+        self.employee_tree.delete(*self.employee_tree.get_children())
+        columns = (
+            ("name", self.tr("person"), 160),
+            ("status", self.tr("employee_status"), 80),
+            ("worked", self.tr("worked"), 90),
+            ("tasks", self.tr("count"), 70),
+        )
+        for column, heading, width in columns:
+            self.employee_tree.heading(column, text=heading)
+            self.employee_tree.column(column, width=width, minwidth=55)
+        for user in self.data["usuaris"]:
+            stats = employee_summary(self.data, user["id"])
+            self.employee_tree.insert(
+                "",
+                "end",
+                iid=user["id"],
+                values=(
+                    user_display_name(user),
+                    self.tr("active" if user.get("actiu", True) else "archived"),
+                    format_duration(stats["workedMinutes"]),
+                    stats["taskCount"],
+                ),
+            )
+        if selected and self.employee_tree.exists(selected):
+            self.employee_tree.selection_set(selected)
+            self.employee_tree.focus(selected)
+        elif self.employee_tree.get_children():
+            first = self.employee_tree.get_children()[0]
+            self.employee_tree.selection_set(first)
+            self.employee_tree.focus(first)
+        self._employee_focus_id = None
+        self.toggle_employee_button.configure(
+            text=self.tr(
+                "delete_employee"
+                if self.selected_employee() and self.selected_employee().get("actiu", True)
+                else "restore_employee"
+            )
+        )
+        self.refresh_employee_summary()
+
+    def selected_employee(self) -> dict | None:
+        selection = self.employee_tree.selection()
+        if not selection:
+            return None
+        return next(
+            (item for item in self.data["usuaris"] if item.get("id") == selection[0]),
+            None,
+        )
+
+    def refresh_employee_summary(self, _event=None) -> None:
+        user = self.selected_employee()
+        if not user:
+            self.employee_summary_label.configure(text="")
+            self.employee_photo_label.configure(image="", text="")
+            self.employee_photo_label.image = None
+            return
+        stats = employee_summary(self.data, user["id"])
+        lines = [
+            f"{self.tr('employee_summary')}: {user_display_name(user)}",
+            f"{self.tr('active' if user.get('actiu', True) else 'archived')}",
+            f"{self.tr('summary_worked')}: {format_duration(stats['workedMinutes'])}",
+            f"{stats['taskCount']} {self.tr('summary_tasks')}",
+        ]
+        if stats["byType"]:
+            lines.append(f"{self.tr('summary_by_type')}:")
+            for item in stats["byType"]:
+                lines.append(
+                    f"  {self._type_name(item['id'])}: {format_duration(item['minutes'])}"
+                )
+        hidden_fields = False
+        if user.get("mostrarAdreca") and user.get("adreca"):
+            lines.append(f"{self.tr('address')}: {user['adreca']}")
+        elif user.get("adreca"):
+            hidden_fields = True
+        if user.get("mostrarAniversari") and user.get("aniversari"):
+            lines.append(f"{self.tr('birthday')}: {user['aniversari']}")
+        elif user.get("aniversari"):
+            hidden_fields = True
+        if hidden_fields:
+            lines.append(self.tr("summary_hidden"))
+        self.employee_summary_label.configure(text="\n".join(lines))
+        try:
+            photo = self._decode_profile_photo(user.get("fotoBase64", ""), (96, 96))
+        except (OSError, ValueError, Image.DecompressionBombError):
+            self.employee_photo_label.configure(
+                image="",
+                text=self.tr("photo_invalid_stored")
+                if user.get("fotoBase64")
+                else "",
+            )
+            self.employee_photo_label.image = None
+        else:
+            self.employee_photo_label.configure(image=photo, text="")
+            self.employee_photo_label.image = photo
+        self.toggle_employee_button.configure(
+            text=self.tr("delete_employee" if user.get("actiu", True) else "restore_employee")
+        )
+
+    def _decode_profile_photo(self, encoded: str, size: tuple[int, int]):
+        encoded = str(encoded or "")
+        if not encoded:
+            raise ValueError("No s'ha definit cap fotografia.")
+        raw = base64.b64decode(encoded, validate=True)
+        with Image.open(io.BytesIO(raw)) as source:
+            image = ImageOps.exif_transpose(source).convert("RGB")
+        image.thumbnail(size, Image.Resampling.LANCZOS)
+        return ImageTk.PhotoImage(image, master=self.root)
+
+    def create_employee(self) -> None:
+        self.open_employee_editor()
+
+    def edit_employee(self) -> None:
+        user = self.selected_employee()
+        if user:
+            self.open_employee_editor(user)
+
+    def toggle_employee_active(self) -> None:
+        user = self.selected_employee()
+        if not user:
+            return
+        active = not user.get("actiu", True)
+        key = "confirm_restore_employee" if active else "confirm_archive_employee"
+        if not messagebox.askyesno("RegHor", self.tr(key), parent=self.root):
+            return
+        try:
+            set_user_active(self.data, user["id"], active)
+        except ValueError as error:
+            messagebox.showerror("RegHor", str(error), parent=self.root)
+            return
+        if not active and self.current_user_id == user["id"]:
+            self.current_user_id = next(
+                item["id"] for item in self.data["usuaris"] if item.get("actiu")
+            )
+        self._employee_focus_id = user["id"]
+        self.persist()
+
+    def open_employee_editor(self, user: dict | None = None) -> None:
+        dialog = tk.Toplevel(self.root)
+        dialog.title(self.tr("edit_employee") if user else self.tr("new_employee"))
+        dialog.transient(self.root)
+        dialog.grab_set()
+        dialog.resizable(False, False)
+        form = ttk.Frame(dialog, padding=18)
+        form.pack(fill="both", expand=True)
+        form.grid_columnconfigure(1, weight=1)
+        name_var = tk.StringVar(value=user.get("nom", "") if user else "")
+        surnames_var = tk.StringVar(value=user.get("cognoms", "") if user else "")
+        address_var = tk.StringVar(value=user.get("adreca", "") if user else "")
+        birthday_var = tk.StringVar(value=user.get("aniversari", "") if user else "")
+        photo_var = tk.StringVar(value=user.get("fotoBase64", "") if user else "")
+        show_address_var = tk.BooleanVar(
+            value=user.get("mostrarAdreca", False) if user else False
+        )
+        show_birthday_var = tk.BooleanVar(
+            value=user.get("mostrarAniversari", False) if user else False
+        )
+        fields = (
+            (self.tr("first_name"), name_var),
+            (self.tr("surnames"), surnames_var),
+            (self.tr("address"), address_var),
+            (self.tr("birthday_input"), birthday_var),
+        )
+        for row, (label, variable) in enumerate(fields):
+            ttk.Label(form, text=label).grid(row=row, column=0, sticky="w", pady=5)
+            ttk.Entry(form, textvariable=variable, width=42).grid(
+                row=row, column=1, sticky="ew", padx=(12, 0), pady=5
+            )
+        ttk.Label(form, text=self.tr("photo")).grid(
+            row=4, column=0, sticky="nw", pady=7
+        )
+        photo_area = ttk.Frame(form)
+        photo_area.grid(row=4, column=1, sticky="w", padx=(12, 0), pady=7)
+        photo_preview = ttk.Label(photo_area, width=14)
+        photo_preview.pack(side="left", padx=(0, 10))
+
+        def display_photo() -> None:
+            try:
+                preview = self._decode_profile_photo(photo_var.get(), (96, 96))
+            except (OSError, ValueError, Image.DecompressionBombError):
+                photo_preview.configure(
+                    image="",
+                    text=self.tr("photo_invalid_stored") if photo_var.get() else "",
+                )
+                photo_preview.image = None
+            else:
+                photo_preview.configure(image=preview, text="")
+                photo_preview.image = preview
+
+        def choose_photo() -> None:
+            selected = filedialog.askopenfilename(
+                parent=dialog,
+                title=self.tr("choose_photo"),
+                filetypes=(
+                    ("Imatges", "*.png *.jpg *.jpeg *.gif *.webp"),
+                    ("Tots els fitxers", "*"),
+                ),
+            )
+            if not selected:
+                return
+            try:
+                with Image.open(selected) as source:
+                    image = ImageOps.exif_transpose(source).convert("RGB")
+                image.thumbnail((256, 256), Image.Resampling.LANCZOS)
+                buffer = io.BytesIO()
+                image.save(buffer, format="JPEG", quality=82, optimize=True)
+            except (OSError, ValueError, Image.DecompressionBombError) as error:
+                messagebox.showerror(
+                    "RegHor", f"{self.tr('invalid_photo')}\n{error}", parent=dialog
+                )
+                return
+            photo_var.set(base64.b64encode(buffer.getvalue()).decode("ascii"))
+            display_photo()
+
+        def clear_photo() -> None:
+            photo_var.set("")
+            display_photo()
+
+        ttk.Button(photo_area, text=self.tr("choose_photo"), command=choose_photo).pack(
+            side="left"
+        )
+        ttk.Button(
+            photo_area,
+            text=self.tr("clear_photo"),
+            command=clear_photo,
+        ).pack(side="left", padx=(6, 0))
+        display_photo()
+        ttk.Checkbutton(
+            form, text=self.tr("show_address"), variable=show_address_var
+        ).grid(row=5, column=1, sticky="w", padx=(12, 0), pady=4)
+        ttk.Checkbutton(
+            form, text=self.tr("show_birthday"), variable=show_birthday_var
+        ).grid(row=6, column=1, sticky="w", padx=(12, 0), pady=4)
+        buttons = ttk.Frame(form)
+        buttons.grid(row=7, column=0, columnspan=2, sticky="e", pady=(14, 0))
+
+        def save() -> None:
+            try:
+                saved = save_user_profile(
+                    self.data,
+                    user,
+                    {
+                        "nom": name_var.get(),
+                        "cognoms": surnames_var.get(),
+                        "adreca": address_var.get(),
+                        "aniversari": birthday_var.get(),
+                        "fotoBase64": photo_var.get(),
+                        "mostrarAdreca": show_address_var.get(),
+                        "mostrarAniversari": show_birthday_var.get(),
+                    },
+                )
+            except ValueError as error:
+                messagebox.showerror("RegHor", str(error), parent=dialog)
+                return
+            self._employee_focus_id = saved["id"]
+            dialog.destroy()
+            self.persist()
+
+        ttk.Button(buttons, text=self.tr("cancel"), command=dialog.destroy).pack(
+            side="right", padx=4
+        )
+        ttk.Button(buttons, text=self.tr("save"), style="Accent.TButton", command=save).pack(
+            side="right", padx=4
+        )
+        dialog.wait_visibility()
+        dialog.focus_set()
+
     def refresh_categories(self) -> None:
         if not hasattr(self, "category_tree"):
             return
@@ -1916,13 +2444,37 @@ class RegHorApp:
     def _refresh_analytics_user_choices(self) -> None:
         if not hasattr(self, "analytics_user_box"):
             return
-        users = [self.tr("all_team")] + [user["nom"] for user in self.data["usuaris"] if user.get("actiu")]
+        active_users = [
+            user for user in self.data["usuaris"] if user.get("actiu", True)
+        ]
+        name_counts = {}
+        for user in active_users:
+            name = user_display_name(user)
+            name_counts[name] = name_counts.get(name, 0) + 1
+        labels_by_id = {}
+        all_team_label = self.tr("all_team")
+        for user in active_users:
+            name = user_display_name(user)
+            labels_by_id[user["id"]] = (
+                f"{name} · {user['id'][-4:]}"
+                if name_counts[name] > 1 or name == all_team_label
+                else name
+            )
+        self.analytics_user_by_label = {all_team_label: None}
+        self.analytics_user_by_label.update(
+            {labels_by_id[user["id"]]: user["id"] for user in active_users}
+        )
+        users = [all_team_label] + list(labels_by_id.values())
         self.analytics_user_box.configure(values=users)
         if self.analytics_user_var.get() not in users:
-            self.analytics_user_var.set(self.tr("all_team") if self.user["rol"] == "admin" else self.user["nom"])
+            self.analytics_user_var.set(
+                self.tr("all_team")
+                if self.user["rol"] == "admin"
+                else labels_by_id.get(self.user["id"], "")
+            )
         self.analytics_user_box.configure(state="readonly" if self.user["rol"] == "admin" else "disabled")
         if self.user["rol"] != "admin":
-            self.analytics_user_var.set(self.user["nom"])
+            self.analytics_user_var.set(labels_by_id.get(self.user["id"], ""))
         self.period_box.configure(
             values=(self.tr("today"), self.tr("week"), self.tr("month"), self.tr("last_month"), self.tr("custom"))
         )
@@ -1974,10 +2526,7 @@ class RegHorApp:
     def analytics_entries(self) -> list[dict]:
         start, end = self._analytics_range()
         selected_user = self.analytics_user_var.get()
-        users_by_name = {
-            item["nom"]: item["id"] for item in self.data["usuaris"] if item.get("actiu")
-        }
-        user_id = users_by_name.get(selected_user)
+        user_id = self.analytics_user_by_label.get(selected_user)
         journeys = [
             item for item in self.data["jornades"]
             if start.isoformat() <= item["data"] <= end.isoformat()
@@ -2057,8 +2606,42 @@ class RegHorApp:
                         f"{round(minutes / total * 100) if total else 0}%",
                     ),
                 )
-        self._draw_donut(self.analytics_donut, self.analytics_type_data(), total / 60)
+        analytics_types = self.analytics_type_data()
+        self._draw_donut(
+            self.analytics_donut,
+            analytics_types,
+            total / 60,
+            center_caption=False,
+        )
+        self._render_analytics_legend(analytics_types)
         self._render_daily_chart(self.analytics_daily_data())
+
+    def _render_analytics_legend(self, values: list[tuple]) -> None:
+        for child in self.analytics_legend.winfo_children():
+            child.destroy()
+        for task_type, minutes, percent in values:
+            row = tk.Frame(self.analytics_legend, bg=self.palette["surface"])
+            row.pack(fill="x", pady=2)
+            tk.Label(
+                row,
+                text="●",
+                fg=task_type["color"],
+                bg=self.palette["surface"],
+                font=("TkDefaultFont", 11, "bold"),
+            ).pack(side="left")
+            tk.Label(
+                row,
+                text=task_type["nomEs" if self.language == "es" else "nomCa"],
+                fg=self.palette["text"],
+                bg=self.palette["surface"],
+                anchor="w",
+            ).pack(side="left", padx=6)
+            tk.Label(
+                row,
+                text=f"{percent}% · {format_duration(minutes)}",
+                fg=self.palette["muted"],
+                bg=self.palette["surface"],
+            ).pack(side="right")
 
     def persist(self) -> None:
         atomic_save(self.data, self.path)
@@ -2134,9 +2717,20 @@ class RegHorApp:
         )
         if not selected:
             return
+        if not messagebox.askyesno(
+            "RegHor",
+            f"{self.tr('confirm_save_pdf')}\n\n{selected}",
+            parent=self.root,
+        ):
+            return
+        target = Path(selected)
+        if target.exists() and not messagebox.askyesno(
+            "RegHor", self.tr("confirm_overwrite_pdf"), parent=self.root
+        ):
+            return
         report_data = {**self.data, "tasques": self.analytics_entries()}
         try:
-            export_pdf(report_data, selected, self.tr("report_title"), self.language)
+            export_pdf(report_data, target, self.tr("report_title"), self.language)
         except ImportError:
             messagebox.showerror(
                 "RegHor",
@@ -2144,7 +2738,22 @@ class RegHorApp:
                 parent=self.root,
             )
             return
+        except OSError as error:
+            messagebox.showerror("RegHor", str(error), parent=self.root)
+            return
         messagebox.showinfo("RegHor", self.tr("file_saved"), parent=self.root)
+        if messagebox.askyesno("RegHor", self.tr("open_pdf"), parent=self.root):
+            try:
+                if sys.platform.startswith("win"):
+                    os.startfile(str(target))
+                elif sys.platform == "darwin":
+                    subprocess.Popen(["open", str(target)])
+                else:
+                    subprocess.Popen(["xdg-open", str(target)])
+            except OSError as error:
+                messagebox.showerror(
+                    "RegHor", f"{self.tr('pdf_open_error')}: {error}", parent=self.root
+                )
 
     def tick(self) -> None:
         pomodoro_event = self.pomodoro.tick()

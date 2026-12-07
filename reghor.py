@@ -213,11 +213,117 @@ def delete_task_type(data: dict, task_type_id: str) -> str:
     return "deleted"
 
 
+def user_display_name(user: dict) -> str:
+    return " ".join(
+        part.strip()
+        for part in (user.get("nom", ""), user.get("cognoms", ""))
+        if part and part.strip()
+    )
+
+
+def save_user_profile(data: dict, user: dict | None, values: dict) -> dict:
+    name = str(values.get("nom", "")).strip()
+    surnames = str(values.get("cognoms", "")).strip()
+    address = str(values.get("adreca", "")).strip()
+    birthday = str(values.get("aniversari", "")).strip()
+    photo = str(values.get("fotoBase64", "")).strip()
+    if not name:
+        raise ValueError("Cal indicar el nom de l'empleat.")
+    if birthday:
+        try:
+            parsed_birthday = date.fromisoformat(birthday)
+        except ValueError as error:
+            raise ValueError("La data d'aniversari no és vàlida.") from error
+        if parsed_birthday > date.today():
+            raise ValueError("La data d'aniversari no pot ser futura.")
+    if len(photo) > 500_000:
+        raise ValueError("La fotografia supera la mida permesa.")
+    if user is None:
+        user = {
+            "id": f"user-{uuid.uuid4().hex[:12]}",
+            "rol": "usuari",
+            "colorAvatar": "#6857df",
+            "actiu": True,
+        }
+        data["usuaris"].append(user)
+    user.update(
+        {
+            "nom": name,
+            "cognoms": surnames,
+            "adreca": address,
+            "aniversari": birthday,
+            "fotoBase64": photo,
+            "mostrarAdreca": bool(values.get("mostrarAdreca", False)),
+            "mostrarAniversari": bool(values.get("mostrarAniversari", False)),
+        }
+    )
+    return user
+
+
+def set_user_active(data: dict, user_id: str, active: bool) -> dict:
+    user = next((item for item in data["usuaris"] if item.get("id") == user_id), None)
+    if user is None:
+        raise ValueError("L'empleat no existeix.")
+    if not active and user.get("actiu", True) and not any(
+        item.get("actiu", True) and item.get("id") != user_id
+        for item in data["usuaris"]
+    ):
+        raise ValueError("Cal mantenir com a mínim un empleat actiu.")
+    user["actiu"] = bool(active)
+    return user
+
+
+def employee_summary(data: dict, user_id: str) -> dict:
+    user_journeys = [
+        item for item in data["jornades"] if item.get("usuariId") == user_id
+    ]
+    worked_minutes = 0
+    for journey in user_journeys:
+        elapsed = minutes_between(
+            journey.get("horaIniciJornada", ""),
+            journey.get("horaFiJornada") or current_time(),
+        )
+        pauses = sum(
+            minutes_between(pause.get("inici", ""), pause.get("fi") or current_time())
+            for pause in journey.get("pauses", [])
+        )
+        worked_minutes += max(0, elapsed - pauses)
+    tasks = [item for item in data["tasques"] if item.get("usuariId") == user_id]
+    totals = {}
+    types = {item["id"]: item for item in data["tipusTasques"]}
+    for task in tasks:
+        type_id = task.get("tipusTascaId")
+        totals[type_id] = totals.get(type_id, 0) + task_minutes(task)
+    by_type = [
+        {
+            "id": type_id,
+            "name": types.get(type_id, {}).get("nomCa", ""),
+            "minutes": minutes,
+        }
+        for type_id, minutes in sorted(totals.items(), key=lambda item: item[1], reverse=True)
+    ]
+    return {
+        "workedMinutes": worked_minutes,
+        "taskCount": len(tasks),
+        "byType": by_type,
+    }
+
+
 def seed_data(today: date | None = None) -> dict:
     today = today or date.today()
     users = [
-        {"id": "u-ana", "nom": "Ana Martí", "rol": "admin", "colorAvatar": "#7c3aed", "actiu": True},
-        {"id": "u-pau", "nom": "Pau Soler", "rol": "usuari", "colorAvatar": "#0ea5a4", "actiu": True},
+        {
+            "id": "u-ana", "nom": "Ana", "cognoms": "Martí", "adreca": "",
+            "aniversari": "", "fotoBase64": "", "mostrarAdreca": False,
+            "mostrarAniversari": False, "rol": "admin",
+            "colorAvatar": "#7c3aed", "actiu": True,
+        },
+        {
+            "id": "u-pau", "nom": "Pau", "cognoms": "Soler", "adreca": "",
+            "aniversari": "", "fotoBase64": "", "mostrarAdreca": False,
+            "mostrarAniversari": False, "rol": "usuari",
+            "colorAvatar": "#0ea5a4", "actiu": True,
+        },
     ]
     task_types = [
         {"id": "tt-desenvol", "nomCa": "Desenvolupament", "nomEs": "Desarrollo", "color": "#6c5ce7", "actiu": True},
@@ -354,7 +460,7 @@ def export_csv(data: dict, target: Path | str, language: str = "ca") -> Path:
             type_name = task_type.get("nomEs" if language == "es" else "nomCa", "")
             writer.writerow(
                 [
-                    users.get(task["usuariId"], {}).get("nom", ""),
+                    user_display_name(users.get(task["usuariId"], {})),
                     journey.get("data", ""),
                     task.get("horaInici", ""),
                     task.get("horaFi") or "",
@@ -397,9 +503,13 @@ def export_pdf(data: dict, target: Path | str, title: str, language: str = "ca")
         totals[type_id] = totals.get(type_id, 0) + minutes
         counts[type_id] = counts.get(type_id, 0) + 1
     total_minutes = sum(totals.values())
-    summary_rows = [
-        ["Tipus" if language == "ca" else "Tipo", "Hores", "Tasques", "%"]
-    ]
+    summary_rows = [[
+        "",
+        "Tipus" if language == "ca" else "Tipo",
+        "Hores" if language == "ca" else "Horas",
+        "Tasques" if language == "ca" else "Tareas",
+        "%",
+    ]]
     chart_types = []
     for task_type in data["tipusTasques"]:
         minutes = totals.get(task_type["id"], 0)
@@ -408,7 +518,7 @@ def export_pdf(data: dict, target: Path | str, title: str, language: str = "ca")
         name = task_type.get("nomEs" if language == "es" else "nomCa", "")
         percentage = round(minutes / total_minutes * 100) if total_minutes else 0
         summary_rows.append(
-            [name, f"{minutes / 60:.2f}", str(counts[task_type["id"]]), f"{percentage}%"]
+            ["", name, f"{minutes / 60:.2f}", str(counts[task_type["id"]]), f"{percentage}%"]
         )
         chart_types.append((task_type, minutes))
 
@@ -437,7 +547,7 @@ def export_pdf(data: dict, target: Path | str, title: str, language: str = "ca")
         type_name = task_type.get("nomEs" if language == "es" else "nomCa", "")
         rows.append(
             [
-                users.get(task["usuariId"], {}).get("nom", ""),
+                user_display_name(users.get(task["usuariId"], {})),
                 journey.get("data", ""),
                 task.get("horaInici", ""),
                 task.get("horaFi") or "—",
@@ -455,12 +565,16 @@ def export_pdf(data: dict, target: Path | str, title: str, language: str = "ca")
             styles["Normal"],
         ),
         Spacer(1, 8 * mm),
-        Paragraph("Distribució per tipus" if language == "ca" else "Distribución por tipo", styles["Heading3"]),
+        Paragraph(
+            "Llegenda i resum per tipus" if language == "ca"
+            else "Leyenda y resumen por tipo",
+            styles["Heading3"],
+        ),
         chart,
         Table(
             summary_rows,
             repeatRows=1,
-            colWidths=[72 * mm, 30 * mm, 30 * mm, 30 * mm],
+            colWidths=[9 * mm, 65 * mm, 30 * mm, 30 * mm, 15 * mm],
             style=TableStyle(
                 [
                     ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#5949c8")),
@@ -470,6 +584,12 @@ def export_pdf(data: dict, target: Path | str, title: str, language: str = "ca")
                     ("GRID", (0, 0), (-1, -1), 0.3, colors.HexColor("#d8dce5")),
                     ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor("#f5f6fa")]),
                     ("PADDING", (0, 0), (-1, -1), 5),
+                    ("LEFTPADDING", (0, 0), (0, -1), 2),
+                    ("RIGHTPADDING", (0, 0), (0, -1), 2),
+                    *[
+                        ("BACKGROUND", (0, row_index), (0, row_index), colors.HexColor(task_type["color"]))
+                        for row_index, (task_type, _minutes) in enumerate(chart_types, start=1)
+                    ],
                 ]
             ),
         ),

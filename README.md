@@ -24,7 +24,9 @@ El fitxer es desa de manera atòmica. La configuració permet canviar-ne la ubic
 
 Les categories es poden crear, editar i arxivar des de Configuració. Les categories ja utilitzades s'arxiven per conservar l'historial. A la llista de tasques d'avui es pot seleccionar una entrada per editar-la, reprendre-la o esborrar-la. Els accessos Recents agrupen categoria i descripció i mostren el temps acumulat de totes les jornades.
 
-La vista Avui inclou un temporitzador Pomodoro configurable: focus, pausa curta, pausa llarga després de quatre blocs, avisos sonors i seguiment de la tasca activa. Els valors es desen al fitxer de dades. Les pàgines de Configuració i Analítica es poden desplaçar sense moure el menú lateral. Dreceres: `Ctrl+1` Avui, `Ctrl+2` Analítica, `Ctrl+3` Configuració i `Ctrl+Maj+P` pausa/reprèn el Pomodoro.
+La vista Avui inclou un temporitzador Pomodoro configurable: focus, pausa curta, pausa llarga després de quatre blocs, avisos sonors i seguiment de la tasca activa. Els valors es desen al fitxer de dades. Els colors dels botons de jornada indiquen l'estat i el botó de pausa parpelleja en vermell fins que es reprèn. A Configuració es poden crear, editar i arxivar empleats, amb fotografia i resum del temps treballat i les tasques per categoria. L'adreça i l'aniversari es poden ometre del resum i no s'inclouen als informes. Les dades personals i les fotografies s'emmagatzemen sense xifrar al JSON local; protegeix l'accés al fitxer. Els empleats arxivats conserven les seves jornades i tasques.
+
+Les pàgines de Configuració i Analítica es poden desplaçar sense moure el menú lateral. A «Tasques d'avui», els encapçalaments permeten ordenar les files per hora, tipus o durada. En desar un PDF es pot confirmar el desament i la sobreescriptura, i després obrir l'informe. Dreceres: `Ctrl+1` Avui, `Ctrl+2` Analítica, `Ctrl+3` Configuració i `Ctrl+Maj+P` pausa/reprèn el Pomodoro.
 
 ## Dependències del sistema
 
