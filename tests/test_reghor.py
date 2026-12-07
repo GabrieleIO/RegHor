@@ -7,11 +7,15 @@ from pathlib import Path
 
 from reghor import (
     atomic_save,
+    cumulative_task_minutes,
+    delete_task_type,
     export_csv,
     export_pdf,
     load_data,
     merge_data,
     minutes_between,
+    recent_task_groups,
+    save_task_type,
     seed_data,
 )
 
@@ -72,6 +76,75 @@ class RegHorDataTests(unittest.TestCase):
         self.assertEqual(minutes_between("23:40", "00:20"), 40)
         self.assertEqual(minutes_between("09:10", "10:00"), 50)
         self.assertEqual(minutes_between("09:10", None), 0)
+
+    def test_recent_groups_show_cumulative_time_for_same_task(self):
+        data = seed_data(date(2026, 12, 6))
+        target = next(
+            task for task in data["tasques"]
+            if task["usuariId"] == "u-ana" and task["tipusTascaId"] == "tt-desenvol"
+        )
+        matching = [
+            task for task in data["tasques"]
+            if task["usuariId"] == "u-ana"
+            and task["tipusTascaId"] == target["tipusTascaId"]
+            and task["descripcio"] == target["descripcio"]
+        ]
+
+        total = cumulative_task_minutes(
+            data, "u-ana", target["tipusTascaId"], target["descripcio"]
+        )
+        recents = recent_task_groups(data, "u-ana")
+
+        self.assertEqual(total, sum(task["duradaMinuts"] for task in matching))
+        self.assertEqual(len(recents), 3)
+        grouped = next(
+            item for item in recent_task_groups(data, "u-ana", limit=20)
+            if item["tipusTascaId"] == target["tipusTascaId"]
+            and item["descripcio"] == target["descripcio"]
+        )
+        self.assertEqual(grouped["duradaAcumulada"], total)
+
+    def test_category_create_edit_and_delete_preserve_task_history(self):
+        data = seed_data(date(2026, 12, 6))
+        category = save_task_type(
+            data,
+            None,
+            {"nomCa": "Disseny", "nomEs": "Diseño", "color": "#123456", "actiu": True},
+        )
+        self.assertIn(category, data["tipusTasques"])
+
+        category = save_task_type(
+            data,
+            category,
+            {"nomCa": "Disseny UX", "nomEs": "Diseño UX", "color": "#654321", "actiu": True},
+        )
+        self.assertEqual(category["nomCa"], "Disseny UX")
+        self.assertEqual(category["color"], "#654321")
+        self.assertEqual(delete_task_type(data, category["id"]), "deleted")
+        self.assertNotIn(category, data["tipusTasques"])
+
+        used_category = data["tipusTasques"][0]
+        self.assertEqual(delete_task_type(data, used_category["id"]), "archived")
+        self.assertFalse(used_category["actiu"])
+        self.assertTrue(
+            any(task["tipusTascaId"] == used_category["id"] for task in data["tasques"])
+        )
+
+    def test_cannot_deactivate_last_active_category_or_delete_last_category(self):
+        data = {
+            "tipusTasques": [
+                {"id": "only", "nomCa": "Única", "nomEs": "Única", "color": "#123456", "actiu": True}
+            ],
+            "tasques": [],
+        }
+        with self.assertRaises(ValueError):
+            save_task_type(
+                data,
+                data["tipusTasques"][0],
+                {"nomCa": "Única", "nomEs": "Única", "color": "#123456", "actiu": False},
+            )
+        with self.assertRaises(ValueError):
+            delete_task_type(data, "only")
 
     def test_pdf_export_creates_a4_report(self):
         data = seed_data(date(2026, 12, 6))
