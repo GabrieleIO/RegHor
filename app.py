@@ -1,4 +1,5 @@
 import base64
+import calendar
 import io
 import json
 import os
@@ -44,6 +45,21 @@ from reghor import (
     user_display_name,
     PomodoroTimer,
 )
+
+CALENDAR_MONTHS = {
+    "ca": (
+        "Gener", "Febrer", "Març", "Abril", "Maig", "Juny",
+        "Juliol", "Agost", "Setembre", "Octubre", "Novembre", "Desembre",
+    ),
+    "es": (
+        "Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio",
+        "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre",
+    ),
+}
+CALENDAR_WEEKDAYS = {
+    "ca": ("Dl", "Dt", "Dc", "Dj", "Dv", "Ds", "Dg"),
+    "es": ("Lu", "Ma", "Mi", "Ju", "Vi", "Sá", "Do"),
+}
 
 LANG = {
     "ca": {
@@ -315,7 +331,7 @@ def new_id(prefix: str) -> str:
 
 
 def format_duration(minutes: int) -> str:
-    return f"{minutes // 60}h {minutes % 60:02d}m"
+    return f"{minutes // 60} h {minutes % 60:02d} mn"
 
 
 class RegHorApp:
@@ -385,6 +401,7 @@ class RegHorApp:
         self.root.title("RegHor · Registre horari i de tasques")
         self.root.geometry("1220x820")
         self.root.minsize(760, 620)
+        self._maximize_main_window()
         self.style = ttk.Style(self.root)
         if "clam" in self.style.theme_names():
             self.style.theme_use("clam")
@@ -400,6 +417,25 @@ class RegHorApp:
 
     def tr(self, key: str) -> str:
         return LANG[self.language].get(key, key)
+
+    def _maximize_main_window(self) -> None:
+        if platform.system() == "Windows":
+            try:
+                self.root.state("zoomed")
+                return
+            except tk.TclError:
+                pass
+        else:
+            try:
+                self.root.attributes("-zoomed", True)
+                self.root.update_idletasks()
+                if self.root.attributes("-zoomed"):
+                    return
+            except tk.TclError:
+                pass
+        width = self.root.winfo_screenwidth()
+        height = max(self.root.minsize()[1], self.root.winfo_screenheight() - 80)
+        self.root.geometry(f"{width}x{height}+0+0")
 
     @property
     def palette(self) -> dict:
@@ -467,18 +503,16 @@ class RegHorApp:
         scrollbar = ttk.Scrollbar(container, orient="vertical", command=canvas.yview)
         content = tk.Frame(canvas)
         window_id = canvas.create_window((0, 0), window=content, anchor="nw")
-        canvas.configure(yscrollcommand=scrollbar.set)
+        canvas.configure(
+            yscrollcommand=lambda first, last: self._update_scrollbar(
+                scrollbar, first, last, "pack", side="right", fill="y"
+            )
+        )
         canvas.pack(side="left", fill="both", expand=True)
-        scrollbar.pack(side="right", fill="y")
 
         def update_scroll_region(_event=None) -> None:
             bounds = canvas.bbox("all")
             canvas.configure(scrollregion=bounds)
-            if bounds and bounds[3] > canvas.winfo_height():
-                if not scrollbar.winfo_manager():
-                    scrollbar.pack(side="right", fill="y")
-            elif scrollbar.winfo_manager():
-                scrollbar.pack_forget()
 
         content.bind(
             "<Configure>",
@@ -496,6 +530,28 @@ class RegHorApp:
         )
         canvas.bind("<Leave>", lambda _event: self._unbind_mousewheel())
         return container, content, canvas
+
+    def _sync_scrollbar(
+        self, scrollbar, first: str, last: str, geometry: str, **options
+    ) -> None:
+        needed = float(first) > 0 or float(last) < 1
+        mapped = scrollbar.winfo_ismapped()
+        if needed and not mapped:
+            if geometry == "pack":
+                scrollbar.pack(**options)
+            else:
+                scrollbar.grid(**options)
+        elif not needed and mapped:
+            if geometry == "pack":
+                scrollbar.pack_forget()
+            else:
+                scrollbar.grid_remove()
+
+    def _update_scrollbar(
+        self, scrollbar, first: str, last: str, geometry: str, **options
+    ) -> None:
+        scrollbar.set(first, last)
+        self._sync_scrollbar(scrollbar, first, last, geometry, **options)
 
     def _bind_mousewheel(self, canvas) -> None:
         self.root.bind_all(
@@ -541,18 +597,17 @@ class RegHorApp:
         self.assigned_value.master.grid_configure(rowspan=4)
         actions = tk.Frame(journey)
         actions.grid(row=0, column=3, rowspan=4, sticky="e", padx=12)
-        self.start_day_button = ttk.Button(
-            actions, text="", style="JourneyStart.TButton", command=self.start_journey
+        self.journey_toggle_button = ttk.Button(
+            actions,
+            text="",
+            style="JourneyToggle.TButton",
+            command=self.toggle_journey,
         )
-        self.start_day_button.pack(side="left", padx=3)
+        self.journey_toggle_button.pack(side="left", padx=3)
         self.pause_button = ttk.Button(
             actions, text="", style="JourneyPause.TButton", command=self.toggle_pause
         )
         self.pause_button.pack(side="left", padx=3)
-        self.finish_day_button = ttk.Button(
-            actions, text="", style="JourneyFinish.TButton", command=self.finish_journey
-        )
-        self.finish_day_button.pack(side="left", padx=3)
 
         quick = self._card(page)
         quick.pack(fill="x", padx=25, pady=(0, 13))
@@ -568,20 +623,18 @@ class RegHorApp:
         self.description_entry.bind("<Return>", lambda _event: self.toggle_task())
         self.description_entry.bind("<FocusIn>", self._clear_description_placeholder)
         self.description_entry.bind("<FocusOut>", self._restore_description_placeholder)
-        self.start_task_button = ttk.Button(
-            task_input, text="", style="TaskStart.TButton", command=self.toggle_task
+        self.task_toggle_button = ttk.Button(
+            task_input,
+            text="",
+            style="TaskToggle.TButton",
+            command=self.toggle_task,
         )
-        self.start_task_button.pack(side="left", padx=(0, 6))
+        self.task_toggle_button.pack(side="left", padx=(0, 6))
         self.task_pause_button = ttk.Button(
             task_input, text="", style="TaskPause.TButton",
             command=self.toggle_task_pause,
         )
         self.task_pause_button.pack(side="left", padx=(0, 6))
-        self.finish_task_button = ttk.Button(
-            task_input, text="", style="TaskFinish.TButton",
-            command=self.finish_active_task,
-        )
-        self.finish_task_button.pack(side="left")
         self.recent_frame = tk.Frame(quick)
         self.recent_frame.pack(fill="x", padx=12, pady=(2, 10))
         self.unassigned_label = ttk.Label(quick, text="", style="Muted.TLabel")
@@ -603,21 +656,18 @@ class RegHorApp:
             pomodoro_controls, orient="horizontal", mode="determinate", maximum=100,
         )
         self.pomodoro_progress.pack(side="left", fill="x", expand=True, padx=(0, 10))
-        self.pomodoro_start_button = ttk.Button(
-            pomodoro_controls, text="", style="PomodoroStart.TButton",
-            command=self.start_pomodoro,
+        self.pomodoro_toggle_button = ttk.Button(
+            pomodoro_controls,
+            text="",
+            style="PomodoroToggle.TButton",
+            command=self.toggle_pomodoro_timer,
         )
-        self.pomodoro_start_button.pack(side="left", padx=3)
+        self.pomodoro_toggle_button.pack(side="left", padx=3)
         self.pomodoro_pause_button = ttk.Button(
             pomodoro_controls, text="", style="PomodoroPause.TButton",
             command=self.toggle_pomodoro_pause,
         )
         self.pomodoro_pause_button.pack(side="left", padx=3)
-        self.pomodoro_reset_button = ttk.Button(
-            pomodoro_controls, text="", style="PomodoroReset.TButton",
-            command=self.reset_pomodoro,
-        )
-        self.pomodoro_reset_button.pack(side="left", padx=3)
 
         lower = tk.Frame(page)
         lower.pack(fill="both", expand=True, padx=25, pady=(0, 22))
@@ -637,8 +687,11 @@ class RegHorApp:
         )
         self.task_tree.pack(side="left", fill="both", expand=True)
         scrollbar = ttk.Scrollbar(tree_frame, orient="vertical", command=self.task_tree.yview)
-        scrollbar.pack(side="right", fill="y")
-        self.task_tree.configure(yscrollcommand=scrollbar.set)
+        self.task_tree.configure(
+            yscrollcommand=lambda first, last: self._update_scrollbar(
+                scrollbar, first, last, "pack", side="right", fill="y"
+            )
+        )
         self.task_tree.bind("<ButtonRelease-1>", self._on_task_tree_click)
         self.task_tree.bind("<Double-1>", lambda _event: self.edit_selected_task())
         self.task_controls = tk.Frame(tasks_card)
@@ -706,10 +759,28 @@ class RegHorApp:
         self.start_date_label.pack(side="left", padx=(10, 4))
         self.custom_start_entry = ttk.Entry(filters, textvariable=self.custom_start_var, width=10)
         self.custom_start_entry.pack(side="left", padx=(0, 5), pady=10)
+        self.start_calendar_button = ttk.Button(
+            filters,
+            text="▦",
+            width=2,
+            command=lambda: self._show_date_picker(
+                self.custom_start_var, self.start_calendar_button
+            ),
+        )
+        self.start_calendar_button.pack(side="left", padx=(0, 6), pady=10)
         self.custom_end_label = ttk.Label(filters, text="")
         self.custom_end_label.pack(side="left", padx=(3, 4))
         self.custom_end_entry = ttk.Entry(filters, textvariable=self.custom_end_var, width=10)
         self.custom_end_entry.pack(side="left", padx=(0, 5), pady=10)
+        self.end_calendar_button = ttk.Button(
+            filters,
+            text="▦",
+            width=2,
+            command=lambda: self._show_date_picker(
+                self.custom_end_var, self.end_calendar_button
+            ),
+        )
+        self.end_calendar_button.pack(side="left", padx=(0, 6), pady=10)
         self.custom_start_entry.bind("<Return>", self.on_custom_date_change)
         self.custom_end_entry.bind("<Return>", self.on_custom_date_change)
         self.custom_start_entry.bind("<FocusOut>", self.on_custom_date_change)
@@ -780,8 +851,12 @@ class RegHorApp:
         employee_scroll = ttk.Scrollbar(
             employee_content, orient="vertical", command=self.employee_tree.yview
         )
-        employee_scroll.grid(row=0, column=1, sticky="ns")
-        self.employee_tree.configure(yscrollcommand=employee_scroll.set)
+        self.employee_tree.configure(
+            yscrollcommand=lambda first, last: self._update_scrollbar(
+                employee_scroll, first, last, "grid",
+                row=0, column=1, sticky="ns",
+            )
+        )
         self.employee_tree.bind("<<TreeviewSelect>>", self.refresh_employee_summary)
         self.employee_tree.bind("<Double-1>", lambda _event: self.edit_employee())
         employee_detail = tk.Frame(employee_content)
@@ -839,8 +914,12 @@ class RegHorApp:
         category_scroll = ttk.Scrollbar(
             category_content, orient="vertical", command=self.category_tree.yview
         )
-        category_scroll.grid(row=0, column=1, sticky="ns")
-        self.category_tree.configure(yscrollcommand=category_scroll.set)
+        self.category_tree.configure(
+            yscrollcommand=lambda first, last: self._update_scrollbar(
+                category_scroll, first, last, "grid",
+                row=0, column=1, sticky="ns",
+            )
+        )
         self.category_tree.bind("<Double-1>", lambda _event: self.edit_category())
         self.category_controls = tk.Frame(category_content)
         self.category_controls.grid(row=0, column=2, sticky="ns", padx=(10, 0))
@@ -977,8 +1056,11 @@ class RegHorApp:
         backup_scroll = ttk.Scrollbar(
             backup_table, orient="vertical", command=self.backup_tree.yview
         )
-        backup_scroll.pack(side="right", fill="y")
-        self.backup_tree.configure(yscrollcommand=backup_scroll.set)
+        self.backup_tree.configure(
+            yscrollcommand=lambda first, last: self._update_scrollbar(
+                backup_scroll, first, last, "pack", side="right", fill="y"
+            )
+        )
         self.backup_tree.bind("<<TreeviewSelect>>", self.on_backup_selection)
         self.backup_tree.bind(
             "<Double-1>", lambda _event: self.restore_selected_backup()
@@ -1227,7 +1309,7 @@ class RegHorApp:
         frame = tk.Frame(parent)
         frame.grid(row=0, column=column, rowspan=2, sticky="w", padx=12)
         ttk.Label(frame, text=self.tr(key), style="Muted.TLabel").pack(anchor="w")
-        value = ttk.Label(frame, text="0h 00m", style="Metric.TLabel")
+        value = ttk.Label(frame, text=format_duration(0), style="Metric.TLabel")
         value.pack(anchor="w")
         return value
 
@@ -1303,9 +1385,12 @@ class RegHorApp:
             spacing3=4,
         )
         scrollbar = ttk.Scrollbar(content, orient="vertical", command=text.yview)
-        text.configure(yscrollcommand=scrollbar.set)
+        text.configure(
+            yscrollcommand=lambda first, last: self._update_scrollbar(
+                scrollbar, first, last, "pack", side="right", fill="y"
+            )
+        )
         text.pack(side="left", fill="both", expand=True)
-        scrollbar.pack(side="right", fill="y")
         text.tag_configure(
             "section",
             font=("TkDefaultFont", 12, "bold"),
@@ -1405,22 +1490,16 @@ class RegHorApp:
             "Danger.TButton", foreground=color["danger"], padding=(9, 6)
         )
         self._set_button_style(
-            "JourneyStart.TButton", color["accent"], color["accent_text"]
+            "JourneyToggle.TButton", color["danger"], color["accent_text"]
         )
         self._set_button_style(
             "JourneyPause.TButton", color["soft"], color["text"]
         )
         self._set_button_style(
-            "JourneyFinish.TButton", color["danger"], color["accent_text"]
-        )
-        self._set_button_style(
-            "TaskStart.TButton", color["accent"], color["accent_text"]
+            "TaskToggle.TButton", color["danger"], color["accent_text"]
         )
         self._set_button_style(
             "TaskPause.TButton", color["soft"], color["text"]
-        )
-        self._set_button_style(
-            "TaskFinish.TButton", color["danger"], color["accent_text"]
         )
         self._sync_task_button_colors(force=True)
         self._sync_pomodoro_button_colors(force=True)
@@ -1493,29 +1572,17 @@ class RegHorApp:
         self.pause_blink_phase = False
         color = self.palette
         if visual_state == "paused":
-            paused_background = color["soft"]
             self._set_button_style(
-                "JourneyStart.TButton", paused_background, color["text"]
-            )
-            self._set_button_style(
-                "JourneyFinish.TButton", paused_background, color["text"]
+                "JourneyToggle.TButton", color["soft"], color["text"]
             )
             self._blink_pause_button()
             return
-        if visual_state == "running":
-            start_background, finish_background = color["danger"], color["accent"]
-            start_foreground, finish_foreground = color["accent_text"], color["accent_text"]
-        else:
-            start_background, finish_background = color["accent"], color["danger"]
-            start_foreground, finish_foreground = color["accent_text"], color["accent_text"]
+        background = color["accent"] if visual_state == "running" else color["danger"]
         self._set_button_style(
-            "JourneyStart.TButton", start_background, start_foreground
+            "JourneyToggle.TButton", background, color["accent_text"]
         )
         self._set_button_style(
             "JourneyPause.TButton", color["soft"], color["text"]
-        )
-        self._set_button_style(
-            "JourneyFinish.TButton", finish_background, finish_foreground
         )
 
     def _blink_pause_button(self) -> None:
@@ -1544,20 +1611,11 @@ class RegHorApp:
         self.task_pause_blink_phase = False
         color = self.palette
         if visual_state == "paused":
-            self._set_button_style("TaskStart.TButton", color["soft"], color["text"])
-            self._set_button_style("TaskFinish.TButton", color["soft"], color["text"])
+            self._set_button_style("TaskToggle.TButton", color["soft"], color["text"])
             self._blink_task_pause_button()
             return
-        if visual_state == "running":
-            start_background, finish_background = color["danger"], color["accent"]
-        else:
-            start_background, finish_background = color["accent"], color["danger"]
-        self._set_button_style(
-            "TaskStart.TButton", start_background, color["accent_text"]
-        )
-        self._set_button_style(
-            "TaskFinish.TButton", finish_background, color["accent_text"]
-        )
+        background = color["accent"] if visual_state == "running" else color["danger"]
+        self._set_button_style("TaskToggle.TButton", background, color["accent_text"])
         self._set_button_style("TaskPause.TButton", color["soft"], color["text"])
 
     def _blink_task_pause_button(self) -> None:
@@ -1587,25 +1645,16 @@ class RegHorApp:
         color = self.palette
         if visual_state == "paused":
             self._set_button_style(
-                "PomodoroStart.TButton", color["soft"], color["text"]
-            )
-            self._set_button_style(
-                "PomodoroReset.TButton", color["soft"], color["text"]
+                "PomodoroToggle.TButton", color["soft"], color["text"]
             )
             self._blink_pomodoro_pause_button()
             return
-        if visual_state == "running":
-            start_background, reset_background = color["danger"], color["accent"]
-        else:
-            start_background, reset_background = color["accent"], color["danger"]
+        background = color["accent"] if visual_state == "running" else color["danger"]
         self._set_button_style(
-            "PomodoroStart.TButton", start_background, color["accent_text"]
+            "PomodoroToggle.TButton", background, color["accent_text"]
         )
         self._set_button_style(
             "PomodoroPause.TButton", color["soft"], color["text"]
-        )
-        self._set_button_style(
-            "PomodoroReset.TButton", reset_background, color["accent_text"]
         )
 
     def _blink_pomodoro_pause_button(self) -> None:
@@ -1692,11 +1741,18 @@ class RegHorApp:
             0,
         )
         self.profile_box.current(current_index)
-        self.start_day_button.configure(text=f"▶  {self.tr('start_day')}")
+        day = self.today_journey()
+        journey_active = day is not None and day["estat"] != "finalitzada"
+        self.journey_toggle_button.configure(
+            text=f"{'✓' if journey_active else '▶'}  "
+            f"{self.tr('finish_day' if journey_active else 'start_day')}"
+        )
         self.pause_button.configure(text=self.tr("pause"))
-        self.finish_day_button.configure(text=f"✓  {self.tr('finish_day')}")
-        self.start_task_button.configure(text=f"▶  {self.tr('start_task')}")
-        self.finish_task_button.configure(text=f"✓  {self.tr('finish_task')}")
+        task_active = self.active_task() is not None
+        self.task_toggle_button.configure(
+            text=f"{'✓' if task_active else '▶'}  "
+            f"{self.tr('finish_task' if task_active else 'start_task')}"
+        )
         self.profile_label.configure(text=self.tr("person"))
         self.task_pause_button.configure(text=self.tr("task_pause"))
         if self.description_is_placeholder or not self.description_var.get():
@@ -1857,6 +1913,7 @@ class RegHorApp:
 
     def refresh_today(self, dynamic_only: bool = False) -> None:
         day = self.today_journey()
+        active_task = self.active_task()
         statuses = {
             None: "status_none",
             "en_curs": "status_running",
@@ -1885,34 +1942,23 @@ class RegHorApp:
                 text=f"{self.tr('unassigned')}: {self.tr('unassigned_complete')}",
                 style="Muted.TLabel",
             )
+        self.journey_toggle_button.state(["!disabled"])
         if day and day["estat"] != "finalitzada":
-            self.start_day_button.state(["disabled"])
-            if day["estat"] == "finalitzada":
-                self.pause_button.state(["disabled"])
-                self.finish_day_button.state(["disabled"])
-            else:
-                self.pause_button.state(["!disabled"])
-                self.finish_day_button.state(["!disabled"])
+            self.pause_button.state(["!disabled"])
             self.pause_button.configure(
                 text=self.tr("resume") if day["estat"] == "en_pausa" else self.tr("pause")
             )
         else:
-            self.start_day_button.state(["!disabled"])
             self.pause_button.state(["disabled"])
-            self.finish_day_button.state(["disabled"])
-        self.start_task_button.state(
+        self.task_toggle_button.state(
             ["!disabled"]
-            if day and day["estat"] == "en_curs" and not self.active_task()
+            if active_task or (day and day["estat"] == "en_curs")
             else ["disabled"]
         )
-        active_task = self.active_task()
         self.task_pause_button.state(
             ["!disabled"]
             if active_task and day and day["estat"] == "en_curs"
             else ["disabled"]
-        )
-        self.finish_task_button.state(
-            ["!disabled"] if active_task else ["disabled"]
         )
         self.task_pause_button.configure(
             text=self.tr(
@@ -2098,8 +2144,10 @@ class RegHorApp:
         self.personal_legend.destroy()
         self.personal_legend = tk.Frame(self.personal_chart.master)
         self.personal_legend.pack(fill="x", padx=16, pady=(0, 14))
-        self._draw_donut(self.personal_chart, self._today_distribution(), 0.9)
-        for task_type, minutes, percent in self._today_distribution():
+        distribution = self._today_distribution()
+        total_minutes = sum(minutes for _task_type, minutes, _percent in distribution)
+        self._draw_donut(self.personal_chart, distribution, total_minutes)
+        for task_type, minutes, percent in distribution:
             row = tk.Frame(self.personal_legend, bg=self.palette["surface"])
             row.pack(fill="x", pady=2)
             tk.Label(row, text="●", fg=task_type["color"], bg=self.palette["surface"]).pack(side="left")
@@ -2127,7 +2175,7 @@ class RegHorApp:
         self,
         canvas: tk.Canvas,
         values: list[tuple],
-        total_hours: float,
+        total_minutes: int,
         center_caption: bool = True,
     ) -> None:
         canvas.delete("all")
@@ -2157,8 +2205,8 @@ class RegHorApp:
         )
         canvas.create_text(
             width / 2, y0 + size / 2,
-            text=f"{total_hours:.1f}h", fill=self.palette["text"],
-            font=("TkDefaultFont", 16, "bold"),
+            text=format_duration(total_minutes), fill=self.palette["text"],
+            font=("TkDefaultFont", 13, "bold"),
         )
         if center_caption:
             canvas.create_text(
@@ -2208,7 +2256,7 @@ class RegHorApp:
             self._draw_donut(
                 self.analytics_donut,
                 self.analytics_type_data(),
-                self.analytics_total() / 60,
+                self.analytics_total(),
                 center_caption=False,
             )
         if hasattr(self, "daily_chart"):
@@ -2230,6 +2278,13 @@ class RegHorApp:
             }
         )
         self.persist()
+
+    def toggle_journey(self) -> None:
+        day = self.today_journey()
+        if day and day["estat"] != "finalitzada":
+            self.finish_journey()
+        else:
+            self.start_journey()
 
     def toggle_pause(self) -> None:
         day = self.today_journey()
@@ -2277,7 +2332,7 @@ class RegHorApp:
     def toggle_task(self) -> None:
         active = self.active_task()
         if active:
-            messagebox.showinfo("RegHor", self.tr("task_active"), parent=self.root)
+            self.finish_active_task()
             return
         self.start_task_entry()
 
@@ -2414,6 +2469,12 @@ class RegHorApp:
         self.pomodoro.start()
         self._refresh_pomodoro()
 
+    def toggle_pomodoro_timer(self) -> None:
+        if self.pomodoro.phase == "idle":
+            self.start_pomodoro()
+        else:
+            self.reset_pomodoro()
+
     def toggle_pomodoro_pause(self) -> None:
         if self.pomodoro.phase == "idle":
             return
@@ -2492,18 +2553,16 @@ class RegHorApp:
         )
         progress = 0 if not total else (total - remaining) / total * 100
         self.pomodoro_progress.configure(value=progress)
-        self.pomodoro_start_button.configure(text=self.tr("pomodoro_start"))
+        self.pomodoro_toggle_button.configure(
+            text=self.tr(
+                "pomodoro_start" if timer.phase == "idle" else "pomodoro_reset"
+            )
+        )
         self.pomodoro_pause_button.configure(
             text=self.tr("pomodoro_resume" if timer.paused else "pomodoro_pause")
         )
-        self.pomodoro_start_button.state(
-            ["!disabled"] if timer.phase == "idle" else ["disabled"]
-        )
+        self.pomodoro_toggle_button.state(["!disabled"])
         self.pomodoro_pause_button.state(
-            ["disabled"] if timer.phase == "idle" else ["!disabled"]
-        )
-        self.pomodoro_reset_button.configure(text=self.tr("pomodoro_reset"))
-        self.pomodoro_reset_button.state(
             ["disabled"] if timer.phase == "idle" else ["!disabled"]
         )
         self._sync_pomodoro_button_colors()
@@ -3217,6 +3276,14 @@ class RegHorApp:
                 return today, today
         return today, today
 
+    def _set_analytics_dates(self, start: date, end: date) -> None:
+        self.custom_start_var.set(
+            format_date(start.isoformat(), self.date_time_format)
+        )
+        self.custom_end_var.set(
+            format_date(end.isoformat(), self.date_time_format)
+        )
+
     def on_period_change(self, _event=None) -> None:
         keys = (
             "today", "week", "fortnight", "month", "last_month",
@@ -3225,6 +3292,8 @@ class RegHorApp:
         index = self.period_box.current()
         if 0 <= index < len(keys):
             self.period_key = keys[index]
+        if self.period_key != "custom":
+            self._set_analytics_dates(*self._analytics_range())
         self.refresh_analytics()
 
     def on_custom_date_change(self, _event=None) -> None:
@@ -3239,11 +3308,102 @@ class RegHorApp:
             )
             return
         if end < start:
-            self.custom_start_var.set(format_date(end.isoformat(), self.date_time_format))
-            self.custom_end_var.set(format_date(start.isoformat(), self.date_time_format))
+            start, end = end, start
+        self._set_analytics_dates(start, end)
         self.period_key = "custom"
         self.period_box.current(7)
         self.refresh_analytics()
+
+    def _show_date_picker(self, variable: tk.StringVar, anchor) -> None:
+        try:
+            selected = parse_date(variable.get(), self.date_time_format)
+        except (TypeError, ValueError):
+            selected = date.today()
+        window = tk.Toplevel(self.root)
+        window.title(
+            self.tr("start_date")
+            if variable is self.custom_start_var
+            else self.tr("end_date")
+        )
+        window.transient(self.root)
+        window.resizable(False, False)
+        container = ttk.Frame(window, padding=10)
+        container.pack(fill="both", expand=True)
+        header = ttk.Frame(container)
+        header.grid(row=0, column=0, columnspan=7, sticky="ew", pady=(0, 7))
+        month_label = ttk.Label(header, anchor="center")
+        month_label.pack(side="left", fill="x", expand=True)
+        month_state = {"year": selected.year, "month": selected.month}
+        weekdays = CALENDAR_WEEKDAYS[self.language]
+        for column, weekday in enumerate(weekdays):
+            ttk.Label(
+                container, text=weekday, anchor="center", width=4
+            ).grid(row=1, column=column, padx=1, pady=(0, 3))
+        days_frame = ttk.Frame(container)
+        days_frame.grid(row=2, column=0, columnspan=7)
+
+        def move_month(delta: int) -> None:
+            month_state["month"] += delta
+            if month_state["month"] < 1:
+                month_state["month"] = 12
+                month_state["year"] -= 1
+            elif month_state["month"] > 12:
+                month_state["month"] = 1
+                month_state["year"] += 1
+            render_month()
+
+        ttk.Button(header, text="<", width=3, command=lambda: move_month(-1)).pack(
+            side="left", before=month_label
+        )
+        ttk.Button(header, text=">", width=3, command=lambda: move_month(1)).pack(
+            side="right"
+        )
+
+        def choose_day(day: int) -> None:
+            chosen = date(month_state["year"], month_state["month"], day)
+            variable.set(format_date(chosen.isoformat(), self.date_time_format))
+            window.destroy()
+            self.on_custom_date_change()
+
+        def render_month() -> None:
+            month_label.configure(
+                text=f"{CALENDAR_MONTHS[self.language][month_state['month'] - 1]} "
+                f"{month_state['year']}"
+            )
+            for child in days_frame.winfo_children():
+                child.destroy()
+            weeks = calendar.Calendar(
+                firstweekday=calendar.MONDAY
+            ).monthdayscalendar(month_state["year"], month_state["month"])
+            for row, week in enumerate(weeks):
+                for column, day in enumerate(week):
+                    if day:
+                        this_date = date(
+                            month_state["year"], month_state["month"], day
+                        )
+                        ttk.Button(
+                            days_frame,
+                            text=str(day),
+                            width=3,
+                            style=(
+                                "Accent.TButton" if this_date == selected else "TButton"
+                            ),
+                            command=lambda value=day: choose_day(value),
+                        ).grid(row=row, column=column, padx=1, pady=1)
+                    else:
+                        ttk.Label(days_frame, text="", width=4).grid(
+                            row=row, column=column
+                        )
+
+        render_month()
+        window.update_idletasks()
+        x = anchor.winfo_rootx()
+        y = anchor.winfo_rooty() + anchor.winfo_height()
+        x = max(0, min(x, window.winfo_screenwidth() - window.winfo_reqwidth()))
+        y = max(0, min(y, window.winfo_screenheight() - window.winfo_reqheight()))
+        window.geometry(f"+{x}+{y}")
+        window.grab_set()
+        window.focus_set()
 
     def analytics_entries(self) -> list[dict]:
         start, end = self._analytics_range()
@@ -3319,7 +3479,7 @@ class RegHorApp:
                     values=(
                         task_type["nomEs" if self.language == "es" else "nomCa"],
                         counts[task_type["id"]],
-                        f"{minutes / 60:.2f}",
+                        format_duration(minutes),
                         f"{round(minutes / total * 100) if total else 0}%",
                     ),
                 )
@@ -3327,7 +3487,7 @@ class RegHorApp:
         self._draw_donut(
             self.analytics_donut,
             analytics_types,
-            total / 60,
+            total,
             center_caption=False,
         )
         self._render_analytics_legend(analytics_types)
