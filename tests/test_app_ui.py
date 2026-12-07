@@ -143,6 +143,41 @@ class DateRangeTests(unittest.TestCase):
         self.assertEqual(app.custom_end_var.get(), "2026-12-07")
 
 
+class SettingsNavigationTests(unittest.TestCase):
+    class Notebook:
+        def __init__(self, selected):
+            self.selected = selected
+
+        def index(self, _tab):
+            return self.selected
+
+        def select(self, tab):
+            self.selected = int(tab)
+
+    def test_invalid_settings_are_kept_selected_when_switching_internal_tabs(self):
+        app = RegHorApp.__new__(RegHorApp)
+        app.settings_notebook = self.Notebook(selected=1)
+        app.settings_tab_keys = ("settings", "pomodoro_tab")
+        app._last_settings_tab = 0
+        app._restoring_settings_tab = False
+        app._validate_settings_tab = lambda _index: False
+
+        app._on_settings_tab_changed()
+
+        self.assertEqual(app.settings_notebook.selected, 0)
+        self.assertEqual(app._last_settings_tab, 0)
+
+    def test_invalid_settings_prevent_main_navigation(self):
+        app = RegHorApp.__new__(RegHorApp)
+        app.view = "settings"
+        app._last_settings_tab = 4
+        app._validate_settings_tab = lambda _index: False
+
+        app.show_view("analytics")
+
+        self.assertEqual(app.view, "settings")
+
+
 class DashboardActionTests(unittest.TestCase):
     def test_durations_use_hours_and_minutes_even_when_empty(self):
         self.assertEqual(format_duration(0), "0 h 00 mn")
