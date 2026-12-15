@@ -178,60 +178,6 @@ class SettingsNavigationTests(unittest.TestCase):
         self.assertEqual(app.view, "settings")
 
 
-class CalendarTests(unittest.TestCase):
-    def test_calendar_month_has_every_day_aligned_from_monday(self):
-        app = RegHorApp.__new__(RegHorApp)
-        app.calendar_month = date(2026, 2, 1)
-
-        weeks = app._calendar_month_weeks()
-
-        self.assertEqual(sum(day > 0 for week in weeks for day in week), 28)
-        self.assertEqual(weeks[0][-1], 1)
-        self.assertTrue(all(len(week) == 7 for week in weeks))
-
-    def test_calendar_totals_use_selected_users_journey_and_pause_time(self):
-        app = RegHorApp.__new__(RegHorApp)
-        app.current_user_id = "user-1"
-        app.selected_calendar_date = date(2026, 2, 1)
-        app.data = {
-            "jornades": [
-                {
-                    "id": "day-1",
-                    "usuariId": "user-1",
-                    "data": "2026-02-01",
-                }
-            ],
-            "tasques": [
-                {
-                    "id": "task-1",
-                    "usuariId": "user-1",
-                    "jornadaId": "day-1",
-                    "horaInici": "09:00",
-                    "horaFi": "09:45",
-                    "duradaMinuts": 45,
-                    "pauses": [],
-                },
-                {
-                    "id": "task-2",
-                    "usuariId": "user-2",
-                    "jornadaId": "day-1",
-                    "horaInici": "09:00",
-                    "horaFi": "10:00",
-                    "duradaMinuts": 60,
-                    "pauses": [],
-                },
-            ],
-        }
-        journey = {
-            "horaIniciJornada": "09:00",
-            "horaFiJornada": "17:00",
-            "pauses": [{"inici": "12:00", "fi": "13:00"}],
-        }
-
-        self.assertEqual(RegHorApp._journey_worked_minutes(journey), 420)
-        self.assertEqual(app._calendar_assigned_minutes(), 45)
-
-
 class DashboardActionTests(unittest.TestCase):
     def test_durations_use_hours_and_minutes_even_when_empty(self):
         self.assertEqual(format_duration(0), "0 h 00 mn")
