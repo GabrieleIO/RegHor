@@ -69,7 +69,7 @@ LANG = {
         "pomodoro_tab": "Pomodoro",
         "backups_tab": "Còpies",
         "about_title": "Sobre RegHor",
-        "about_intro": "RegHor V1.11 és una aplicació d'escriptori per registrar la jornada laboral, organitzar tasques i mantenir el focus.",
+        "about_intro": "RegHor V1.5.11 és una aplicació d'escriptori per registrar la jornada laboral, organitzar tasques i mantenir el focus.",
         "about_purpose_title": "Propòsit",
         "about_purpose": "Ajuda a saber quan treballes, en què inverteixes el temps i com es reparteix la feina. Les dades es desen localment en un fitxer JSON que pots canviar o compartir.",
         "about_features_title": "Funcions principals",
@@ -208,7 +208,7 @@ LANG = {
         "pomodoro_tab": "Pomodoro",
         "backups_tab": "Copias",
         "about_title": "Acerca de RegHor",
-        "about_intro": "RegHor V1.11 es una aplicación de escritorio para registrar la jornada laboral, organizar tareas y mantener la concentración.",
+        "about_intro": "RegHor V1.5.11 es una aplicación de escritorio para registrar la jornada laboral, organizar tareas y mantener la concentración.",
         "about_purpose_title": "Propósito",
         "about_purpose": "Ayuda a saber cuándo trabajas, en qué inviertes el tiempo y cómo se reparte el trabajo. Los datos se guardan localmente en un archivo JSON que puedes cambiar o compartir.",
         "about_features_title": "Funciones principales",
@@ -495,7 +495,7 @@ class RegHorApp:
         self.nav_host.pack(fill="x", padx=9, pady=(22, 0))
         self.brand_button = tk.Button(
             self.nav_host,
-            text="  ◆  RegHor V1.11",
+            text="  ◆  RegHor V1.5.11",
             anchor="w",
             relief="flat",
             borderwidth=0,
@@ -1870,7 +1870,7 @@ class RegHorApp:
         title_block.pack(side="left", padx=13)
         tk.Label(
             title_block,
-            text="RegHor V1.11",
+            text="RegHor V1.5.11",
             bg=self.palette["surface"],
             fg=self.palette["text"],
             font=("TkDefaultFont", 17, "bold"),
