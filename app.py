@@ -63,7 +63,8 @@ CALENDAR_WEEKDAYS = {
 
 LANG = {
     "ca": {
-        "today": "Avui", "analytics": "Analítica", "settings": "Configuració",
+        "calendar": "Calendari", "today": "Avui",
+        "analytics": "Analítica", "settings": "Configuració",
         "tasks_tab": "Tasques",
         "pomodoro_tab": "Pomodoro",
         "backups_tab": "Còpies",
@@ -74,7 +75,7 @@ LANG = {
         "about_features_title": "Funcions principals",
         "about_features": "• Jornades i tasques: controla el temps efectiu, les pauses i les activitats; els colors dels botons indiquen l'estat i la pausa parpelleja en vermell. Les tasques es poden editar, reprendre o eliminar.\n• Usuaris i empleats: gestiona perfils amb fotografia i dades personals; l'adreça i l'aniversari es poden ocultar dels resums.\n• Categories i recents: organitza activitats i consulta el temps acumulat per categoria i descripció.\n• Analítica i informes: consulta gràfics per període o membre, ordena les tasques i exporta CSV/PDF amb llegenda de colors.\n• Temporitzador Pomodoro: alterna 25 minuts de focus amb pauses de 5 minuts; després de quatre cicles, fes una pausa llarga. Pots ajustar-ne la durada a Configuració.\n• Temps pendent: la vista Avui avisa del temps treballat que encara no s'ha imputat a cap tasca.\n• Dades i preferències: importa i fusiona JSON, canvia'n la ubicació, l'idioma o el tema.",
         "about_guide_title": "Guia ràpida",
-        "about_guide": "1. Tria el perfil a Avui o a la barra d'Analítica.\n2. Inicia la jornada i després una tasca; quan acabis, finalitza la tasca i, al final del dia, la jornada.\n3. Per fer Pomodoro, inicia una tasca i prem «Iniciar focus». En acabar els 25 minuts, descansa; el temporitzador et guiarà en les pauses curtes i llargues.\n4. A «Tasques d'avui», selecciona una fila per editar-la, reprendre-la o eliminar-la. «Recents» mostra el temps acumulat.\n5. L'avís de temps pendent compara el temps treballat amb el temps imputat.\n6. A «Analítica», selecciona membre i període, ordena les tasques fent clic als encapçalaments i exporta CSV/PDF.\n7. A «Configuració», gestiona empleats, categories, Pomodoro i el fitxer de dades. Els empleats arxivats conserven l'historial.\nDreceres: Ctrl+1 Avui · Ctrl+2 Analítica · Ctrl+3 Configuració · Ctrl+Maj+P pausa/reprèn Pomodoro.",
+        "about_guide": "1. Tria el perfil a Avui o a la barra d'Analítica.\n2. Inicia la jornada i després una tasca; quan acabis, finalitza la tasca i, al final del dia, la jornada.\n3. Per fer Pomodoro, inicia una tasca i prem «Iniciar focus». En acabar els 25 minuts, descansa; el temporitzador et guiarà en les pauses curtes i llargues.\n4. A «Tasques d'avui», selecciona una fila per editar-la, reprendre-la o eliminar-la. «Recents» mostra el temps acumulat.\n5. A «Calendari», selecciona un dia per consultar els temps treballat i imputat, i gestionar la jornada i les tasques.\n6. L'avís de temps pendent compara el temps treballat amb el temps imputat.\n7. A «Analítica», selecciona membre i període, ordena les tasques fent clic als encapçalaments i exporta CSV/PDF.\n8. A «Configuració», gestiona empleats, categories, Pomodoro i el fitxer de dades. Els empleats arxivats conserven l'historial.\nDreceres: Ctrl+1 Avui · Ctrl+2 Analítica · Ctrl+3 Configuració · Ctrl+4 Calendari · Ctrl+Maj+P pausa/reprèn Pomodoro.",
         "close": "Tancar",
         "person": "Persona", "start_date": "Inici", "end_date": "Fi",
         "csv_short": "CSV", "pdf_short": "PDF",
@@ -121,6 +122,18 @@ LANG = {
         "status_pause": "En pausa", "status_done": "Jornada finalitzada",
         "status_none": "Jornada no iniciada", "select_task": "Selecciona una tasca.",
         "confirm_delete": "Vols eliminar aquesta tasca?",
+        "calendar_previous": "Mes anterior",
+        "calendar_next": "Mes següent",
+        "calendar_instructions": "Selecciona un dia per consultar o gestionar la jornada i les tasques. T: temps treballat · I: temps imputat.",
+        "calendar_day_tasks": "Tasques del dia",
+        "calendar_no_tasks": "Aquest dia encara no té tasques.",
+        "calendar_no_day": "No hi ha cap jornada registrada per a aquest dia.",
+        "calendar_active_day": "Finalitza la jornada des de «Avui» abans d'editar-la o eliminar-la.",
+        "add_day": "Afegir jornada",
+        "edit_day": "Editar jornada",
+        "delete_day": "Eliminar jornada",
+        "confirm_delete_day": "Vols eliminar la jornada del {date} i les seves {count} tasques? Aquesta acció no es pot desfer.",
+        "date_conflict": "Ja hi ha una jornada registrada per a aquesta data.",
         "report_title_for": "Informe de registre horari de {name}",
         "categories": "Categories de tasques", "new_category": "Nova categoria",
         "edit_category": "Editar categoria", "delete_category": "Eliminar categoria",
@@ -189,7 +202,8 @@ LANG = {
         "task_sort": "Prem el títol d'una columna per ordenar-la.",
     },
     "es": {
-        "today": "Hoy", "analytics": "Analítica", "settings": "Configuración",
+        "calendar": "Calendario", "today": "Hoy",
+        "analytics": "Analítica", "settings": "Configuración",
         "tasks_tab": "Tareas",
         "pomodoro_tab": "Pomodoro",
         "backups_tab": "Copias",
@@ -200,7 +214,7 @@ LANG = {
         "about_features_title": "Funciones principales",
         "about_features": "• Jornadas y tareas: controla el tiempo efectivo, las pausas y las actividades; los colores de los botones indican el estado y la pausa parpadea en rojo. Las tareas se pueden editar, reanudar o eliminar.\n• Usuarios y empleados: gestiona perfiles con fotografía y datos personales; la dirección y el cumpleaños se pueden ocultar de los resúmenes.\n• Categorías y recientes: organiza actividades y consulta el tiempo acumulado por categoría y descripción.\n• Analítica e informes: consulta gráficos por periodo o miembro, ordena las tareas y exporta CSV/PDF con leyenda de colores.\n• Temporizador Pomodoro: alterna 25 minutos de concentración con pausas de 5 minutos; después de cuatro ciclos, haz una pausa larga. Puedes ajustar la duración en Configuración.\n• Tiempo pendiente: la vista Hoy avisa del tiempo trabajado que todavía no se ha imputado a ninguna tarea.\n• Datos y preferencias: importa y fusiona JSON, cambia su ubicación, el idioma o el tema.",
         "about_guide_title": "Guía rápida",
-        "about_guide": "1. Elige el perfil en Hoy o en la barra de Analítica.\n2. Inicia la jornada y después una tarea; al terminar, finaliza la tarea y, al acabar el día, la jornada.\n3. Para usar Pomodoro, inicia una tarea y pulsa «Iniciar foco». Al terminar los 25 minutos, descansa; el temporizador te guiará con las pausas cortas y largas.\n4. En «Tareas de hoy», selecciona una fila para editarla, reanudarla o eliminarla. «Recientes» muestra el tiempo acumulado.\n5. El aviso de tiempo pendiente compara el tiempo trabajado con el imputado.\n6. En «Analítica», selecciona miembro y periodo, ordena las tareas pulsando los encabezados y exporta CSV/PDF.\n7. En «Configuración», gestiona empleados, categorías, Pomodoro y el archivo de datos. Los empleados archivados conservan su historial.\nAtajos: Ctrl+1 Hoy · Ctrl+2 Analítica · Ctrl+3 Configuración · Ctrl+Mayús+P pausa/reanuda Pomodoro.",
+        "about_guide": "1. Elige el perfil en Hoy o en la barra de Analítica.\n2. Inicia la jornada y después una tarea; al terminar, finaliza la tarea y, al acabar el día, la jornada.\n3. Para usar Pomodoro, inicia una tarea y pulsa «Iniciar foco». Al terminar los 25 minutos, descansa; el temporizador te guiará con las pausas cortas y largas.\n4. En «Tareas de hoy», selecciona una fila para editarla, reanudarla o eliminarla. «Recientes» muestra el tiempo acumulado.\n5. En «Calendario», selecciona un día para consultar los tiempos trabajado e imputado y gestionar la jornada y las tareas.\n6. El aviso de tiempo pendiente compara el tiempo trabajado con el imputado.\n7. En «Analítica», selecciona miembro y periodo, ordena las tareas pulsando los encabezados y exporta CSV/PDF.\n8. En «Configuración», gestiona empleados, categorías, Pomodoro y el archivo de datos. Los empleados archivados conservan su historial.\nAtajos: Ctrl+1 Hoy · Ctrl+2 Analítica · Ctrl+3 Configuración · Ctrl+4 Calendario · Ctrl+Mayús+P pausa/reanuda Pomodoro.",
         "close": "Cerrar",
         "person": "Persona", "start_date": "Inicio", "end_date": "Fin",
         "csv_short": "CSV", "pdf_short": "PDF",
@@ -247,6 +261,18 @@ LANG = {
         "status_pause": "En pausa", "status_done": "Jornada finalizada",
         "status_none": "Jornada no iniciada", "select_task": "Selecciona una tarea.",
         "confirm_delete": "¿Quieres eliminar esta tarea?",
+        "calendar_previous": "Mes anterior",
+        "calendar_next": "Mes siguiente",
+        "calendar_instructions": "Selecciona un día para consultar o gestionar la jornada y las tareas. T: tiempo trabajado · I: tiempo imputado.",
+        "calendar_day_tasks": "Tareas del día",
+        "calendar_no_tasks": "Este día todavía no tiene tareas.",
+        "calendar_no_day": "No hay ninguna jornada registrada para este día.",
+        "calendar_active_day": "Finaliza la jornada desde «Hoy» antes de editarla o eliminarla.",
+        "add_day": "Añadir jornada",
+        "edit_day": "Editar jornada",
+        "delete_day": "Eliminar jornada",
+        "confirm_delete_day": "¿Quieres eliminar la jornada del {date} y sus {count} tareas? Esta acción no se puede deshacer.",
+        "date_conflict": "Ya hay una jornada registrada para esta fecha.",
         "report_title_for": "Informe de registro horario de {name}",
         "categories": "Categorías de tareas", "new_category": "Nueva categoría",
         "edit_category": "Editar categoría", "delete_category": "Eliminar categoría",
@@ -387,6 +413,9 @@ class RegHorApp:
         self.selected_type_id = self.data["tipusTasques"][0]["id"]
         self.recent_filter = None
         self.view = "today"
+        self.calendar_month = date.today().replace(day=1)
+        self.selected_calendar_date = date.today()
+        self.last_calendar_refresh_minute = None
         self.period_key = "today"
         self.task_sort_column = None
         self.task_sort_descending = False
@@ -415,6 +444,7 @@ class RegHorApp:
         self.root.bind_all("<Control-Key-1>", lambda _event: self.show_view("today"))
         self.root.bind_all("<Control-Key-2>", lambda _event: self.show_view("analytics"))
         self.root.bind_all("<Control-Key-3>", lambda _event: self.show_view("settings"))
+        self.root.bind_all("<Control-Key-4>", lambda _event: self.show_view("calendar"))
         self.root.bind_all("<Control-Shift-Key-P>", lambda _event: self.toggle_pomodoro_pause())
         self.apply_theme()
         self.refresh()
@@ -479,7 +509,7 @@ class RegHorApp:
             command=self.show_about,
         )
         self.brand_button.pack(fill="x", pady=(0, 15))
-        for key in ("today", "analytics", "settings"):
+        for key in ("calendar", "today", "analytics", "settings"):
             button = tk.Button(
                 self.nav_host, text="", anchor="w", relief="flat", borderwidth=0,
                 padx=13, pady=11, command=lambda name=key: self.show_view(name),
@@ -493,12 +523,13 @@ class RegHorApp:
         self.page_frames = {}
         self.page_contents = {}
         self.page_canvases = {}
-        for name in ("today", "analytics", "settings"):
+        for name in ("calendar", "today", "analytics", "settings"):
             container, content, canvas = self._create_scroll_page(self.pages)
             self.page_frames[name] = container
             self.page_contents[name] = content
             self.page_canvases[name] = canvas
         self._build_today_page()
+        self._build_calendar_page()
         self._build_analytics_page()
         self._build_settings_page()
         self.show_view("today")
@@ -712,6 +743,500 @@ class RegHorApp:
         self.personal_chart.pack(fill="x", padx=10)
         self.personal_legend = tk.Frame(distribution)
         self.personal_legend.pack(fill="x", padx=16, pady=(0, 14))
+
+    def _build_calendar_page(self) -> None:
+        page = self.page_contents["calendar"]
+        self._page_heading(page, "calendar")
+
+        calendar_card = self._card(page)
+        calendar_card.pack(fill="x", padx=25, pady=(2, 13))
+        month_controls = ttk.Frame(calendar_card)
+        month_controls.pack(fill="x", padx=12, pady=(10, 4))
+        self.calendar_previous_button = ttk.Button(
+            month_controls,
+            text="",
+            command=lambda: self.move_calendar_month(-1),
+        )
+        self.calendar_previous_button.pack(side="left")
+        self.calendar_month_label = ttk.Label(
+            month_controls, text="", style="CardTitle.TLabel", anchor="center"
+        )
+        self.calendar_month_label.pack(side="left", fill="x", expand=True, padx=8)
+        self.calendar_next_button = ttk.Button(
+            month_controls,
+            text="",
+            command=lambda: self.move_calendar_month(1),
+        )
+        self.calendar_next_button.pack(side="right")
+        self.calendar_instructions_label = ttk.Label(
+            calendar_card, text="", style="Muted.TLabel"
+        )
+        self.calendar_instructions_label.pack(anchor="w", padx=14, pady=(0, 8))
+        self.calendar_grid = ttk.Frame(calendar_card)
+        self.calendar_grid.pack(fill="x", padx=10, pady=(0, 12))
+
+        details = self._card(page)
+        details.pack(fill="both", expand=True, padx=25, pady=(0, 20))
+        self.calendar_selected_label = ttk.Label(
+            details, text="", style="CardTitle.TLabel"
+        )
+        self.calendar_selected_label.pack(anchor="w", padx=14, pady=(12, 4))
+        self.calendar_status_label = ttk.Label(
+            details, text="", style="Muted.TLabel"
+        )
+        self.calendar_status_label.pack(anchor="w", padx=14, pady=(0, 8))
+        metrics = ttk.Frame(details)
+        metrics.pack(fill="x", padx=14, pady=(0, 10))
+        self.calendar_worked_value = ttk.Label(metrics, text="", style="Metric.TLabel")
+        self.calendar_worked_value.pack(side="left", padx=(0, 28))
+        self.calendar_assigned_value = ttk.Label(metrics, text="", style="Metric.TLabel")
+        self.calendar_assigned_value.pack(side="left")
+
+        day_controls = ttk.Frame(details)
+        day_controls.pack(fill="x", padx=12, pady=(0, 10))
+        self.calendar_day_button = ttk.Button(
+            day_controls, text="", command=self.open_calendar_day_editor
+        )
+        self.calendar_day_button.pack(side="left")
+        self.calendar_delete_day_button = ttk.Button(
+            day_controls,
+            text="",
+            style="Danger.TButton",
+            command=self.delete_calendar_day,
+        )
+        self.calendar_delete_day_button.pack(side="left", padx=6)
+
+        self.calendar_tasks_heading = ttk.Label(
+            details, text="", style="CardTitle.TLabel"
+        )
+        self.calendar_tasks_heading.pack(anchor="w", padx=14, pady=(2, 8))
+        tree_frame = ttk.Frame(details)
+        tree_frame.pack(fill="both", expand=True, padx=12, pady=(0, 4))
+        self.calendar_task_tree = ttk.Treeview(
+            tree_frame,
+            columns=("start", "end", "type", "description", "duration"),
+            show="headings",
+            selectmode="browse",
+            height=7,
+        )
+        self.calendar_task_tree.pack(side="left", fill="both", expand=True)
+        self.calendar_task_tree.bind(
+            "<Double-1>", lambda _event: self.edit_selected_calendar_task()
+        )
+        self.calendar_task_scrollbar = ttk.Scrollbar(
+            tree_frame, orient="vertical", command=self.calendar_task_tree.yview
+        )
+        self.calendar_task_scrollbar.pack(side="right", fill="y")
+        self.calendar_task_tree.configure(yscrollcommand=self.calendar_task_scrollbar.set)
+        self.calendar_empty_tasks_label = ttk.Label(
+            details, text="", style="Muted.TLabel"
+        )
+        task_controls = ttk.Frame(details)
+        task_controls.pack(fill="x", padx=12, pady=(6, 12))
+        self.calendar_add_task_button = ttk.Button(
+            task_controls,
+            text="",
+            command=lambda: self.open_task_editor(
+                task_date=self.selected_calendar_date.isoformat()
+            ),
+        )
+        self.calendar_add_task_button.pack(side="left")
+        self.calendar_edit_task_button = ttk.Button(
+            task_controls, text="", command=self.edit_selected_calendar_task
+        )
+        self.calendar_edit_task_button.pack(side="right", padx=(4, 0))
+        self.calendar_delete_task_button = ttk.Button(
+            task_controls,
+            text="",
+            style="Danger.TButton",
+            command=self.delete_selected_calendar_task,
+        )
+        self.calendar_delete_task_button.pack(side="right", padx=4)
+        self.refresh_calendar()
+
+    def _calendar_journey(self) -> dict | None:
+        selected = self.selected_calendar_date.isoformat()
+        return next(
+            (
+                item for item in reversed(self.data["jornades"])
+                if item.get("usuariId") == self.current_user_id
+                and item.get("data") == selected
+            ),
+            None,
+        )
+
+    def _calendar_tasks(self) -> list[dict]:
+        day = self._calendar_journey()
+        if not day:
+            return []
+        return sorted(
+            (
+                task for task in self.data["tasques"]
+                if task.get("usuariId") == self.current_user_id
+                and task.get("jornadaId") == day["id"]
+            ),
+            key=lambda task: task.get("horaInici", ""),
+        )
+
+    @staticmethod
+    def _journey_worked_minutes(day: dict | None) -> int:
+        if not day:
+            return 0
+        end_time = day.get("horaFiJornada") or current_time()
+        total = minutes_between(day.get("horaIniciJornada", ""), end_time)
+        paused = sum(
+            minutes_between(pause.get("inici", ""), pause.get("fi") or end_time)
+            for pause in day.get("pauses", [])
+        )
+        return max(0, total - paused)
+
+    def _calendar_assigned_minutes(self) -> int:
+        return sum(task_minutes(task) for task in self._calendar_tasks())
+
+    def _calendar_month_weeks(self) -> list[list[int]]:
+        return calendar.Calendar(
+            firstweekday=calendar.MONDAY
+        ).monthdayscalendar(self.calendar_month.year, self.calendar_month.month)
+
+    def move_calendar_month(self, delta: int) -> None:
+        month_index = self.calendar_month.month - 1 + delta
+        year = self.calendar_month.year + month_index // 12
+        month = month_index % 12 + 1
+        self.calendar_month = date(year, month, 1)
+        self.selected_calendar_date = self.calendar_month
+        self.refresh_calendar()
+
+    def select_calendar_day(self, selected: date) -> None:
+        self.selected_calendar_date = selected
+        self.calendar_month = selected.replace(day=1)
+        self.refresh_calendar()
+
+    def refresh_calendar(self) -> None:
+        if not hasattr(self, "calendar_grid"):
+            return
+        month = self.calendar_month
+        self.calendar_previous_button.configure(
+            text=f"<  {self.tr('calendar_previous')}"
+        )
+        self.calendar_next_button.configure(
+            text=f"{self.tr('calendar_next')}  >"
+        )
+        self.calendar_month_label.configure(
+            text=f"{CALENDAR_MONTHS[self.language][month.month - 1]} {month.year}"
+        )
+        for child in self.calendar_grid.winfo_children():
+            child.destroy()
+
+        weekdays = (
+            ("Dilluns", "Dimarts", "Dimecres", "Dijous", "Divendres", "Dissabte", "Diumenge")
+            if self.language == "ca"
+            else ("Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo")
+        )
+        for column, weekday in enumerate(weekdays):
+            self.calendar_grid.grid_columnconfigure(column, weight=1, uniform="calendar")
+            ttk.Label(
+                self.calendar_grid, text=weekday, anchor="center", style="Muted.TLabel"
+            ).grid(row=0, column=column, sticky="ew", padx=2, pady=(0, 5))
+
+        for row, week in enumerate(self._calendar_month_weeks(), start=1):
+            self.calendar_grid.grid_rowconfigure(row, weight=1)
+            for column, day_number in enumerate(week):
+                if not day_number:
+                    ttk.Frame(self.calendar_grid).grid(
+                        row=row, column=column, sticky="nsew", padx=2, pady=2
+                    )
+                    continue
+                selected = date(month.year, month.month, day_number)
+                journey = next(
+                    (
+                        item for item in reversed(self.data["jornades"])
+                        if item.get("usuariId") == self.current_user_id
+                        and item.get("data") == selected.isoformat()
+                    ),
+                    None,
+                )
+                tasks = [
+                    task for task in self.data["tasques"]
+                    if journey
+                    and task.get("usuariId") == self.current_user_id
+                    and task.get("jornadaId") == journey["id"]
+                ]
+                cell = tk.Frame(
+                    self.calendar_grid,
+                    bg=self.palette["soft"] if selected == self.selected_calendar_date else self.palette["surface"],
+                    highlightthickness=1,
+                    highlightbackground=self.palette["accent"] if selected == self.selected_calendar_date else self.palette["border"],
+                )
+                cell.grid(row=row, column=column, sticky="nsew", padx=2, pady=2)
+                day_button = ttk.Button(
+                    cell,
+                    text=str(day_number),
+                    style="Accent.TButton" if selected == self.selected_calendar_date else "TButton",
+                    command=lambda value=selected: self.select_calendar_day(value),
+                )
+                day_button.pack(fill="x", padx=3, pady=(3, 1))
+                if journey:
+                    worked = self._journey_worked_minutes(journey)
+                    assigned = sum(task_minutes(task) for task in tasks)
+                    detail = (
+                        f"T {worked // 60}:{worked % 60:02d}  "
+                        f"I {assigned // 60}:{assigned % 60:02d}"
+                    )
+                else:
+                    detail = " "
+                ttk.Label(
+                    cell, text=detail, anchor="center", justify="center",
+                    style="Muted.TLabel", font=("TkDefaultFont", 8),
+                ).pack(fill="x", padx=2, pady=(0, 3))
+
+        self.calendar_instructions_label.configure(text=self.tr("calendar_instructions"))
+        selected = self.selected_calendar_date
+        weekday = weekdays[selected.weekday()]
+        self.calendar_selected_label.configure(
+            text=f"{weekday}, {format_date(selected.isoformat(), self.date_time_format)}"
+        )
+        day = self._calendar_journey()
+        tasks = self._calendar_tasks()
+        self.calendar_status_label.configure(
+            text=(
+                self.tr("calendar_no_day")
+                if not day
+                else self.tr("calendar_active_day")
+                if day.get("estat") != "finalitzada"
+                else ""
+            )
+        )
+        self.calendar_worked_value.configure(
+            text=f"{self.tr('worked')}: "
+            f"{format_duration(self._journey_worked_minutes(day))}"
+        )
+        self.calendar_assigned_value.configure(
+            text=f"{self.tr('assigned')}: "
+            f"{format_duration(sum(task_minutes(task) for task in tasks))}"
+        )
+        self.calendar_day_button.configure(
+            text=f"+  {self.tr('add_day')}" if not day else self.tr("edit_day"),
+            state=(
+                "disabled"
+                if day and day.get("estat") != "finalitzada"
+                else "normal"
+            ),
+        )
+        self.calendar_delete_day_button.configure(
+            text=self.tr("delete_day"),
+            state="normal" if day and day.get("estat") == "finalitzada" else "disabled",
+        )
+        self.calendar_tasks_heading.configure(text=self.tr("calendar_day_tasks"))
+        columns = (
+            ("start", self.tr("start"), 75),
+            ("end", self.tr("end"), 75),
+            ("type", self.tr("type"), 135),
+            ("description", self.tr("description_label"), 230),
+            ("duration", self.tr("worked"), 95),
+        )
+        for column, title, width in columns:
+            self.calendar_task_tree.heading(column, text=title)
+            self.calendar_task_tree.column(
+                column, width=width, minwidth=55, stretch=column == "description"
+            )
+        self.calendar_task_tree.delete(*self.calendar_task_tree.get_children())
+        for task in tasks:
+            end_time = task.get("horaFi")
+            self.calendar_task_tree.insert(
+                "",
+                "end",
+                iid=task["id"],
+                values=(
+                    format_time(task.get("horaInici", ""), self.date_time_format),
+                    format_time(end_time, self.date_time_format) if end_time else "",
+                    self._type_name(task.get("tipusTascaId", "")),
+                    task.get("descripcio", ""),
+                    format_duration(task_minutes(task)),
+                ),
+            )
+        self.calendar_empty_tasks_label.configure(text=self.tr("calendar_no_tasks"))
+        if tasks:
+            self.calendar_empty_tasks_label.pack_forget()
+        else:
+            self.calendar_empty_tasks_label.pack(anchor="w", padx=14, pady=(0, 4))
+        state = "normal" if tasks else "disabled"
+        self.calendar_edit_task_button.configure(text=self.tr("edit"), state=state)
+        self.calendar_delete_task_button.configure(text=self.tr("delete"), state=state)
+        self.calendar_add_task_button.configure(text=f"+  {self.tr('manual')}")
+        self.last_calendar_refresh_minute = datetime.now().strftime("%Y-%m-%d %H:%M")
+
+    def open_calendar_day_editor(self) -> None:
+        day = self._calendar_journey()
+        if day and day.get("estat") != "finalitzada":
+            messagebox.showinfo("RegHor", self.tr("calendar_active_day"), parent=self.root)
+            return
+        dialog = tk.Toplevel(self.root)
+        dialog.title(self.tr("edit_day") if day else self.tr("add_day"))
+        dialog.transient(self.root)
+        dialog.grab_set()
+        dialog.resizable(False, False)
+        frame = ttk.Frame(dialog, padding=18)
+        frame.pack(fill="both", expand=True)
+        date_var = tk.StringVar(
+            value=format_date(
+                day.get("data") if day else self.selected_calendar_date.isoformat(),
+                self.date_time_format,
+            )
+        )
+        start_var = tk.StringVar(
+            value=format_time(
+                day.get("horaIniciJornada", "09:00") if day else "09:00",
+                self.date_time_format,
+            )
+        )
+        default_end = day.get("horaFiJornada") if day else None
+        default_end = default_end or "17:00"
+        end_var = tk.StringVar(value=format_time(default_end, self.date_time_format))
+        ttk.Label(frame, text=self.tr("date")).grid(row=0, column=0, sticky="w", padx=(0, 12), pady=6)
+        date_controls = ttk.Frame(frame)
+        date_controls.grid(row=0, column=1, sticky="w", pady=6)
+        ttk.Entry(date_controls, textvariable=date_var, width=28).pack(side="left")
+        date_button = ttk.Button(
+            date_controls,
+            text="▦",
+            width=2,
+            command=lambda: self._show_date_picker(
+                date_var, date_button, title_key="date", parent=dialog
+            ),
+        )
+        date_button.pack(side="left", padx=(5, 0))
+        for row, (key, variable) in enumerate(
+            (("start", start_var), ("end", end_var)), start=1
+        ):
+            ttk.Label(frame, text=self.tr(key)).grid(
+                row=row, column=0, sticky="w", padx=(0, 12), pady=6
+            )
+            ttk.Entry(frame, textvariable=variable, width=37).grid(
+                row=row, column=1, sticky="ew", pady=6
+            )
+
+        def save_day() -> None:
+            try:
+                selected_date = parse_date(date_var.get(), self.date_time_format)
+            except (TypeError, ValueError):
+                messagebox.showerror(
+                    "RegHor", self.tr("invalid_dates"), parent=dialog
+                )
+                return
+            try:
+                start_time = parse_time(start_var.get(), self.date_time_format)
+                end_time = parse_time(end_var.get(), self.date_time_format)
+            except (TypeError, ValueError):
+                messagebox.showerror(
+                    "RegHor", self.tr("invalid_time_format"),
+                    parent=dialog,
+                )
+                return
+            existing = next(
+                (
+                    item for item in self.data["jornades"]
+                    if item.get("usuariId") == self.current_user_id
+                    and item.get("data") == selected_date.isoformat()
+                    and (not day or item.get("id") != day["id"])
+                ),
+                None,
+            )
+            if existing:
+                messagebox.showerror(
+                    "RegHor", self.tr("date_conflict"), parent=dialog
+                )
+                return
+            if day:
+                day.update(
+                    {
+                        "data": selected_date.isoformat(),
+                        "horaIniciJornada": start_time,
+                        "horaFiJornada": end_time,
+                    }
+                )
+                for pause in day.get("pauses", []):
+                    if not pause.get("fi"):
+                        pause["fi"] = end_time
+            else:
+                self.data["jornades"].append(
+                    {
+                        "id": new_id("jd"),
+                        "usuariId": self.current_user_id,
+                        "data": selected_date.isoformat(),
+                        "horaIniciJornada": start_time,
+                        "horaFiJornada": end_time,
+                        "pauses": [],
+                        "estat": "finalitzada",
+                    }
+                )
+            self.selected_calendar_date = selected_date
+            self.calendar_month = selected_date.replace(day=1)
+            dialog.destroy()
+            self.persist()
+
+        buttons = ttk.Frame(frame)
+        buttons.grid(row=3, column=0, columnspan=2, sticky="e", pady=(12, 0))
+        ttk.Button(buttons, text=self.tr("cancel"), command=dialog.destroy).pack(
+            side="right", padx=4
+        )
+        ttk.Button(
+            buttons, text=self.tr("save"), style="Accent.TButton", command=save_day
+        ).pack(side="right", padx=4)
+        dialog.wait_visibility()
+        dialog.focus_set()
+
+    def delete_calendar_day(self) -> None:
+        day = self._calendar_journey()
+        if not day or day.get("estat") != "finalitzada":
+            return
+        tasks = [
+            task for task in self.data["tasques"]
+            if task.get("jornadaId") == day["id"]
+        ]
+        if not messagebox.askyesno(
+            "RegHor",
+            self.tr("confirm_delete_day").format(
+                date=format_date(day["data"], self.date_time_format),
+                count=len(tasks),
+            ),
+            parent=self.root,
+        ):
+            return
+        self.data["tasques"] = [
+            task for task in self.data["tasques"]
+            if task.get("jornadaId") != day["id"]
+        ]
+        self.data["jornades"] = [
+            item for item in self.data["jornades"] if item.get("id") != day["id"]
+        ]
+        self.persist()
+
+    def edit_selected_calendar_task(self) -> None:
+        selection = self.calendar_task_tree.selection()
+        if not selection:
+            return
+        task = next(
+            (item for item in self._calendar_tasks() if item.get("id") == selection[0]),
+            None,
+        )
+        if task:
+            self.open_task_editor(task)
+
+    def delete_selected_calendar_task(self) -> None:
+        selection = self.calendar_task_tree.selection()
+        if not selection:
+            return
+        task = next(
+            (item for item in self._calendar_tasks() if item.get("id") == selection[0]),
+            None,
+        )
+        if task and messagebox.askyesno(
+            "RegHor", self.tr("confirm_delete"), parent=self.root
+        ):
+            self.data["tasques"] = [
+                item for item in self.data["tasques"] if item.get("id") != task["id"]
+            ]
+            self.persist()
 
     def _build_analytics_page(self) -> None:
         page = self.page_contents["analytics"]
@@ -1290,6 +1815,8 @@ class RegHorApp:
             )
         if name == "analytics":
             self.refresh_analytics()
+        elif name == "calendar":
+            self.refresh_calendar()
 
     def _validate_settings_tab(self, index: int) -> bool:
         key = self.settings_tab_keys[index]
@@ -1712,6 +2239,13 @@ class RegHorApp:
 
     def refresh(self) -> None:
         self.language_button.configure(text="ES" if self.language == "ca" else "CA")
+        for key, button in self.nav_buttons.items():
+            active = key == self.view
+            button.configure(
+                text=f"  {self.tr(key)}",
+                bg="#283247" if active else "#111827",
+                fg="white" if active else "#aab2c0",
+            )
         if hasattr(self, "settings_notebook"):
             for index, key in enumerate(self.settings_tab_keys):
                 self.settings_notebook.tab(index, text=self.tr(key))
@@ -1808,6 +2342,7 @@ class RegHorApp:
         self.refresh_employees()
         self.refresh_analytics()
         self.refresh_canvases()
+        self.refresh_calendar()
         self.set_heading(self.view)
 
     def _clear_description_placeholder(self, _event=None) -> None:
@@ -2640,7 +3175,9 @@ class RegHorApp:
         if task:
             self.open_task_editor(task)
 
-    def open_task_editor(self, task: dict | None = None) -> None:
+    def open_task_editor(
+        self, task: dict | None = None, task_date: str | None = None
+    ) -> None:
         dialog = tk.Toplevel(self.root)
         dialog.title(self.tr("edit") if task else self.tr("manual"))
         dialog.transient(self.root)
@@ -2655,7 +3192,7 @@ class RegHorApp:
         task_journey = journeys.get(task.get("jornadaId")) if task else None
         task_date = (
             task_journey.get("data", date.today().isoformat())
-            if task_journey else date.today().isoformat()
+            if task_journey else task_date or date.today().isoformat()
         )
         date_var = tk.StringVar(
             value=format_date(task_date, self.date_time_format)
@@ -3758,6 +4295,10 @@ class RegHorApp:
             self.date_label.configure(text=format_date(now.date().isoformat(), self.date_time_format))
         if self.view == "today":
             self.refresh_today(dynamic_only=True)
+        elif self.view == "calendar":
+            minute_key = now.strftime("%Y-%m-%d %H:%M")
+            if minute_key != self.last_calendar_refresh_minute:
+                self.refresh_calendar()
         self.root.after(1000, self.tick)
 
 
