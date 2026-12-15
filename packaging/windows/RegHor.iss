@@ -1,5 +1,5 @@
 #define MyAppName "RegHor"
-#define MyAppVersion "1.11"
+#define MyAppVersion "1.5.11"
 #define MyAppPublisher "GabrieleIO"
 #define MyAppExeName "RegHor.exe"
 

@@ -24,13 +24,15 @@ El fitxer es desa de manera atòmica. La configuració permet canviar-ne la ubic
 
 Les categories es poden crear, editar i arxivar des de Configuració. Les categories ja utilitzades s'arxiven per conservar l'historial. A la llista de tasques d'avui es pot seleccionar una entrada per editar-la, reprendre-la o esborrar-la. Els accessos Recents agrupen categoria i descripció i mostren el temps acumulat de totes les jornades.
 
+La vista Calendari, situada abans d'Avui, mostra el mes actual amb els dies de la setmana. En seleccionar una data es poden consultar els temps treballat i imputat, afegir o editar la jornada i gestionar-ne les tasques. En eliminar una jornada també s'eliminen les tasques associades.
+
 Les còpies automàtiques es desen a `Backups` al costat del fitxer de dades. Per defecte se'n conserven 7 diàries, 4 setmanals, 12 mensuals, 4 trimestrals i 3 anuals; Configuració permet ajustar aquests límits o desactivar un període amb 0. La pestanya Restauració permet seleccionar una còpia i, abans de recuperar-la, RegHor desa l'estat actual a `Backups/BeforeRestore`. Les còpies i les dades es conserven en desinstal·lar, per evitar pèrdues accidentals.
 
 La vista Avui inclou un temporitzador Pomodoro configurable: focus, pausa curta, pausa llarga després de quatre blocs, avisos sonors i seguiment de la tasca activa. Les tasques també es poden pausar i reprendre mantenint una sola entrada i descomptant-ne els intervals de pausa. Els colors dels botons de jornada, tasques i Pomodoro indiquen l'estat; els botons de pausa parpellegen en vermell mentre estan pausats. Els accessos Recents filtren les tasques d'avui per categoria i descripció.
 
 A Configuració es poden crear i editar empleats amb fotografia i resum del temps treballat. Eliminar un empleat també esborra definitivament les seves jornades i tasques; l'aplicació protegeix l'últim perfil actiu. L'adreça i l'aniversari es poden ometre del resum i no s'inclouen als informes. Les dades personals i les fotografies s'emmagatzemen sense xifrar al JSON local; protegeix l'accés al fitxer. La configuració permet triar formats de data i hora anglès, europeu o ISO. A Analítica, els períodes per exportar PDF inclouen dia, setmana, quinzena, mes, trimestre i any.
 
-Les pàgines s'ajusten a la finestra i només mostren la barra de desplaçament quan cal. A «Tasques d'avui», els encapçalaments permeten ordenar les files per hora, tipus o durada. En desar un PDF es pot confirmar el desament i la sobreescriptura, i després obrir l'informe. Dreceres: `Ctrl+1` Avui, `Ctrl+2` Analítica, `Ctrl+3` Configuració i `Ctrl+Maj+P` pausa/reprèn el Pomodoro.
+Les pàgines s'ajusten a la finestra i només mostren la barra de desplaçament quan cal. A «Tasques d'avui», els encapçalaments permeten ordenar les files per hora, tipus o durada. En desar un PDF es pot confirmar el desament i la sobreescriptura, i després obrir l'informe. Dreceres: `Ctrl+1` Avui, `Ctrl+2` Analítica, `Ctrl+3` Configuració, `Ctrl+4` Calendari i `Ctrl+Maj+P` pausa/reprèn el Pomodoro.
 
 ## Dependències del sistema
 
